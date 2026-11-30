@@ -1,0 +1,21 @@
+﻿id_proveedor_origen,rut_proveedor,razon_social,email_contacto,region,condicion_pago,categoria_proveedor,estado_proveedor,fecha_registro
+PROV-001,94.967.299-8,TecnoAndes SpA,ventas@tecnoandes1.cl,Biobío,90 días,Nacional,ACTIVO,2022-08-08
+PROV-002,95.327.395-7,Importadora Pacífico Ltda.,ventas@importadora2.cl,Los Lagos,30 días,Importado,ACTIVO,2022-03-14
+PROV-003,84.297.264-1,Distribuidora Sur S.A.,ventas@distribuidora3.cl,Antofagasta,60 días,Nacional,ACTIVO,2022-11-30
+PROV-004,83.752.910-6,ElectroGlobal Chile,ventas@electroglobal4.cl,Antofagasta,30 días,Nacional,ACTIVO,2022-11-08
+PROV-005,82.213.767-9,HogarPlus Mayorista,ventas@hogarplus5.cl,Los Lagos,60 días,Importado,ACTIVO,2023-01-24
+PROV-006,83.533.178-6,Accesorios Express SpA,ventas@accesorios6.cl,Los Lagos,90 días,Nacional,ACTIVO,2022-08-10
+PROV-007,93.196.453-0,Soluciones Digitales S.A.,ventas@soluciones7.cl,Biobío,60 días,Nacional,ACTIVO,2024-04-19
+PROV-008,80.135.542-2,Logística Retail Norte,ventas@logistica8.cl,Biobío,Contado,Nacional,ACTIVO,2024-01-16
+PROV-009,87.768.682-7,Componentes del Valle,ventas@componentes9.cl,Valparaíso,90 días,Importado,ACTIVO,2022-07-05
+PROV-010,98.643.799-0,Proveedora Metropolitana,ventas@proveedora10.cl,Metropolitana,Contado,Nacional,ACTIVO,2023-07-02
+PROV-011,98.996.552-1,Insumos Tech Chile,ventas@insumos11.cl,Los Lagos,90 días,Nacional,ACTIVO,2024-03-22
+PROV-012,82.855.660-7,Comercializadora Austral,ventas@comercializadora12.cl,Valparaíso,Contado,Nacional,ACTIVO,2022-12-12
+PROV-013,88.169.161-8,Redes y Periféricos Ltda.,ventas@redes13.cl,Maule,60 días,Importado,SUSPENDIDO,2022-10-13
+PROV-014,97.944.435-1,SmartHome Distribuciones,ventas@smarthome14.cl,Biobío,30 días,Importado,ACTIVO,2023-03-12
+PROV-015,79.636.919-5,Bodega Mayorista Central,ventas@bodega15.cl,Valparaíso,Contado,Importado,ACTIVO,2022-06-30
+PROV-016,76.114.748-6,Equipamiento Moderno SpA,ventas@equipamiento16.cl,Maule,90 días,Nacional,ACTIVO,2022-09-02
+PROV-017,84.582.776-3,Innovación Hogar S.A.,ventas@innovacion17.cl,Maule,60 días,Importado,SUSPENDIDO,2022-05-17
+PROV-018,85.453.795-5,Suministros Cordillera,ventas@suministros18.cl,Antofagasta,90 días,Nacional,ACTIVO,2023-06-13
+PROV-019,78.321.251-1,Importaciones Biobío,ventas@importaciones19.cl,Valparaíso,60 días,Nacional,ACTIVO,2023-04-04
+PROV-020,97.307.792-5,Alianza Comercial Chile,ventas@alianza20.cl,Maule,30 días,Nacional,ACTIVO,2023-07-24

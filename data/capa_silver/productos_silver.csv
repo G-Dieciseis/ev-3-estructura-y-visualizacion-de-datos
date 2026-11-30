@@ -1,0 +1,14 @@
+﻿sku_sistema_tienda,sku_sistema_web,nombre_producto,categoria,precio_unitario,sku_homologado
+P_001,P-001,Notebook Gamer,Tecnología,434000,PROD-001
+PROD-002,PROD_002,Smartphone 5G,Tecnología,339000,PROD-002
+P_003,P-003,Tablet 10'',Tecnología,711000,PROD-003
+PROD-004,PROD_004,Monitor 27'',Tecnología,579000,PROD-004
+PROD-005,PROD_005,Audífonos Bluetooth,Tecnología,147000,PROD-005
+SKU0006,WEB_0006,Cafetera Espresso,Hogar,71000,PROD-006
+P_007,P-007,Aspiradora Robot,Hogar,326000,PROD-007
+PROD-008,PROD_008,Microondas 25L,Hogar,741000,PROD-008
+SKU0009,WEB_0009,Acondicionador Aire,Hogar,546000,PROD-009
+SKU0010,WEB_0010,Teclado Mecánico,Accesorios,271000,PROD-010
+SKU0011,WEB_0011,Mouse Inalámbrico,Accesorios,296000,PROD-011
+PROD-012,PROD_012,Cargador Rápido,Sin Categoría,561000,PROD-012
+P_013,P-013,Funda Notebook,Accesorios,621000,PROD-013

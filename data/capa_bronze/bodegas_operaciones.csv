@@ -1,0 +1,7 @@
+﻿id_bodega_origen,nombre_bodega,region,tipo_bodega,capacidad_unidades,responsable
+BOD-01,  bodega central santiago ,Metropolitana,Centro de Distribución,50000,carlos mendieta
+BOD-02,Bodega Norte Antofagasta,Antofagasta,Bodega Regional,18000,Paula Herrera
+BOD-03,Bodega Costa Valparaíso,Valparaíso,Cross-Docking,22000,Jorge Fuentes
+BOD-04,Bodega Sur Concepción,Biobío,Bodega Regional,25000,marcela vega
+BOD-05,Bodega Austral Puerto Montt,,Bodega Regional,12000,Andrés Paredes
+BOD-01,Bodega Central Santiago,Metropolitana,Centro de Distribución,52000,Carlos Mendieta

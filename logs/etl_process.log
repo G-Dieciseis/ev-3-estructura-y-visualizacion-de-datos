@@ -1,0 +1,149 @@
+2026-11-30 14:13:02,217 - [INFO] - ==================================================
+2026-11-30 14:13:02,217 - [INFO] - INICIANDO PROCESO ETL - CAPA SILVER (LIMPIEZA & CALIDAD)
+2026-11-30 14:13:02,221 - [INFO] - ==================================================
+2026-11-30 14:13:02,251 - [INFO] - Cargado 'clientes_marketing.csv' (280 registros).
+2026-11-30 14:13:02,264 - [INFO] - CLIENTES: Se eliminaron 30 registros duplicados (RUT).
+2026-11-30 14:13:02,273 - [INFO] - CLIENTES: Guardado en 'C:\Users\sebas\Downloads\ev_2_datos-main\ev_2_datos-main\ev_2_datos-main\data\capa_silver\clientes_silver.csv'.
+2026-11-30 14:13:02,702 - [INFO] - Cargado 'productos_catalogo.xlsx' (13 registros).
+2026-11-30 14:13:02,712 - [INFO] - PRODUCTOS: Relleno de categorías nulas y homologación de SKUs completado.
+2026-11-30 14:13:02,714 - [INFO] - PRODUCTOS: Guardado en 'C:\Users\sebas\Downloads\ev_2_datos-main\ev_2_datos-main\ev_2_datos-main\data\capa_silver\productos_silver.csv'.
+2026-11-30 14:13:02,730 - [INFO] - Cargado 'ventas_comercial.csv' (1000 registros).
+2026-11-30 14:13:02,819 - [INFO] - VENTAS: Fechas corregidas (0 nulas corregidas). Sucursales imputadas y montos validados.
+2026-11-30 14:13:02,828 - [INFO] - VENTAS: 116 ventas reasignadas desde IDs de clientes duplicados. 40 devoluciones, 214 anuladas, 17 montos en cero (no marcados).
+2026-11-30 14:13:02,834 - [INFO] - VENTAS: Guardado en 'C:\Users\sebas\Downloads\ev_2_datos-main\ev_2_datos-main\ev_2_datos-main\data\capa_silver\ventas_silver.csv'.
+2026-11-30 14:13:02,837 - [INFO] - Cargado 'inventario_operaciones.csv' (11 registros).
+2026-11-30 14:13:02,839 - [INFO] - INVENTARIO: Eliminados 0 registros incompletos. Stocks negativos ajustados a 0.
+2026-11-30 14:13:02,841 - [INFO] - INVENTARIO: Guardado en 'C:\Users\sebas\Downloads\ev_2_datos-main\ev_2_datos-main\ev_2_datos-main\data\capa_silver\inventario_silver.csv'.
+2026-11-30 14:13:02,841 - [INFO] - Ejecutando validaciones de Capa Silver...
+2026-11-30 14:13:02,843 - [INFO] - VALIDACIÓN SILVER OK: 250 clientes, 13 productos, 1000 ventas, 11 registros de inventario.
+2026-11-30 14:13:02,843 - [INFO] - ==================================================
+2026-11-30 14:13:02,843 - [INFO] - PROCESO ETL CAPA SILVER FINALIZADO EXITOSAMENTE
+2026-11-30 14:13:02,843 - [INFO] - ==================================================
+2026-11-30 14:13:04,877 - [INFO] - ==================================================
+2026-11-30 14:13:04,877 - [INFO] - INICIANDO PROCESO ETL - CAPA GOLD (MODELO DIMENSIONAL & SQLITE)
+2026-11-30 14:13:04,877 - [INFO] - ==================================================
+2026-11-30 14:13:04,945 - [INFO] - Archivos de Capa Silver cargados correctamente.
+2026-11-30 14:13:04,945 - [INFO] - Ejecutando validaciones de Capa Silver...
+2026-11-30 14:13:04,957 - [INFO] - VALIDACIÓN SILVER OK: 250 clientes, 13 productos, 1000 ventas, 11 registros de inventario.
+2026-11-30 14:13:04,957 - [INFO] - Construyendo dim_cliente (SCD Tipo 2)...
+2026-11-30 14:13:04,959 - [INFO] - SCD2: carga inicial de 250 clientes.
+2026-11-30 14:13:04,960 - [INFO] - Construyendo dim_producto (SCD Tipo 1)...
+2026-11-30 14:13:04,962 - [INFO] - SCD1 (dim_producto): carga inicial de 13 productos.
+2026-11-30 14:13:04,962 - [INFO] - Construyendo dim_sucursal...
+2026-11-30 14:13:04,963 - [INFO] - Construyendo dim_canal...
+2026-11-30 14:13:04,967 - [INFO] - Construyendo dim_estado_transaccion...
+2026-11-30 14:13:04,969 - [INFO] - Construyendo dim_tiempo...
+2026-11-30 14:13:04,980 - [INFO] - Ejecutando validaciones de dimensiones y SCD (Tipo 1 y Tipo 2)...
+2026-11-30 14:13:04,985 - [INFO] - VALIDACIÓN DIMENSIONES OK: dim_cliente=250 (vigentes=250), dim_producto=13, dim_sucursal=6, dim_canal=3, dim_estado_transaccion=3, dim_tiempo=336.
+2026-11-30 14:13:04,985 - [INFO] - Construyendo fact_ventas con Surrogate Keys...
+2026-11-30 14:13:04,997 - [INFO] - Ejecutando validaciones de fact_ventas...
+2026-11-30 14:13:05,004 - [INFO] - VALIDACIÓN sk_cliente: 47 registros con valor por defecto (-1).
+2026-11-30 14:13:05,004 - [INFO] - VALIDACIÓN sk_producto: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:05,005 - [INFO] - VALIDACIÓN sk_sucursal: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:05,005 - [INFO] - VALIDACIÓN sk_canal: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:05,006 - [INFO] - VALIDACIÓN sk_estado_transaccion: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:05,006 - [INFO] - VALIDACIÓN sk_tiempo: 0 registros con valor por defecto (19000101).
+2026-11-30 14:13:05,006 - [INFO] - VALIDACIÓN FACT_VENTAS OK: 1000 registros, 2496 unidades, monto total 250076000.
+2026-11-30 14:13:05,007 - [INFO] - Cargando tablas a la base de datos SQLite...
+2026-11-30 14:13:05,029 - [INFO] - [OK] Tabla 'dim_cliente' cargada.
+2026-11-30 14:13:05,044 - [INFO] - [OK] Tabla 'dim_producto' cargada.
+2026-11-30 14:13:05,046 - [INFO] - [OK] Tabla 'dim_sucursal' cargada.
+2026-11-30 14:13:05,049 - [INFO] - [OK] Tabla 'dim_canal' cargada.
+2026-11-30 14:13:05,051 - [INFO] - [OK] Tabla 'dim_estado_transaccion' cargada.
+2026-11-30 14:13:05,058 - [INFO] - [OK] Tabla 'dim_tiempo' cargada.
+2026-11-30 14:13:05,069 - [INFO] - [OK] Tabla 'fact_ventas' cargada (1000 registros).
+2026-11-30 14:13:05,074 - [INFO] - [OK] Índices analíticos creados en SQLite.
+2026-11-30 14:13:05,094 - [INFO] - VALIDACIÓN POST-CARGA SQLITE OK: todos los conteos coinciden.
+2026-11-30 14:13:05,094 - [INFO] - ==================================================
+2026-11-30 14:13:05,100 - [INFO] - PROCESO ETL CAPA GOLD FINALIZADO EXITOSAMENTE
+2026-11-30 14:13:05,100 - [INFO] - ==================================================
+2026-11-30 14:13:08,089 - [INFO] - ==================================================
+2026-11-30 14:13:08,089 - [INFO] - INICIANDO PROCESO ETL - CAPA GOLD (FACT_DEVOLUCIONES)
+2026-11-30 14:13:08,092 - [INFO] - ==================================================
+2026-11-30 14:13:08,123 - [INFO] - Cargado 'ventas_silver.csv' (1000 registros).
+2026-11-30 14:13:08,138 - [INFO] - DEVOLUCIONES: 40 transacciones con monto original negativo identificadas.
+2026-11-30 14:13:08,138 - [INFO] - Consultando Surrogate Keys desde las dimensiones existentes en Gold...
+2026-11-30 14:13:08,149 - [INFO] - Construyendo fact_devoluciones con Surrogate Keys...
+2026-11-30 14:13:08,171 - [INFO] - Ejecutando validaciones de fact_devoluciones...
+2026-11-30 14:13:08,176 - [INFO] - VALIDACIÓN sk_cliente: 2 registros con valor por defecto (-1).
+2026-11-30 14:13:08,176 - [INFO] - VALIDACIÓN sk_producto: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:08,176 - [INFO] - VALIDACIÓN sk_sucursal: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:08,177 - [INFO] - VALIDACIÓN sk_canal: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:08,177 - [INFO] - VALIDACIÓN sk_estado_transaccion: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:08,178 - [INFO] - VALIDACIÓN sk_tiempo: 0 registros con valor por defecto (19000101).
+2026-11-30 14:13:08,178 - [INFO] - VALIDACIONES OK: 40 registros, 101 unidades, monto devuelto total 7968000.
+2026-11-30 14:13:08,178 - [INFO] - Cargando 'fact_devoluciones' a la base de datos SQLite...
+2026-11-30 14:13:08,221 - [INFO] - [OK] Tabla 'fact_devoluciones' cargada (40 registros).
+2026-11-30 14:13:08,221 - [INFO] - ==================================================
+2026-11-30 14:13:08,221 - [INFO] - PROCESO ETL FACT_DEVOLUCIONES FINALIZADO EXITOSAMENTE
+2026-11-30 14:13:08,221 - [INFO] - ==================================================
+2026-11-30 14:13:10,310 - [INFO] - ==================================================
+2026-11-30 14:13:10,310 - [INFO] - INICIANDO PROCESO ETL - COMPRAS A PROVEEDORES
+2026-11-30 14:13:10,311 - [INFO] - ==================================================
+2026-11-30 14:13:10,379 - [INFO] - Cargados archivos Bronze de compras: proveedores=25, bodegas=6, ordenes_compra=300.
+2026-11-30 14:13:10,392 - [INFO] - PROVEEDORES: Se eliminaron 5 registros duplicados (RUT).
+2026-11-30 14:13:10,396 - [INFO] - BODEGAS: Se eliminaron 1 registros duplicados (id_bodega_origen).
+2026-11-30 14:13:10,412 - [INFO] - ORDENES_COMPRA: 300 registros limpiados (0 fechas pedido inválidas, 66 órdenes reasignadas desde proveedores duplicados, 49 canceladas).
+2026-11-30 14:13:10,434 - [INFO] - Archivos Silver de compras guardados en 'C:\Users\sebas\Downloads\ev_2_datos-main\ev_2_datos-main\ev_2_datos-main\data\capa_silver'.
+2026-11-30 14:13:10,438 - [INFO] - Ejecutando validaciones Silver de compras a proveedores...
+2026-11-30 14:13:10,439 - [INFO] - VALIDACIÓN SILVER COMPRAS OK: 20 proveedores, 5 bodegas, 300 órdenes de compra.
+2026-11-30 14:13:10,439 - [INFO] - Consultando dimensiones conformadas desde Gold...
+2026-11-30 14:13:10,446 - [INFO] - Construyendo dim_proveedor (SCD Tipo 2)...
+2026-11-30 14:13:10,448 - [INFO] - SCD2 (dim_proveedor): carga inicial de 20 proveedores.
+2026-11-30 14:13:10,448 - [INFO] - Construyendo dim_bodega (SCD Tipo 1)...
+2026-11-30 14:13:10,451 - [INFO] - SCD1 (dim_bodega): carga inicial de 5 bodegas.
+2026-11-30 14:13:10,451 - [INFO] - Construyendo dim_estado_orden...
+2026-11-30 14:13:10,463 - [INFO] - dim_tiempo conformada: se incorporaron 19 fechas nuevas de compras.
+2026-11-30 14:13:10,471 - [INFO] - Ejecutando validaciones de dimensiones de compras (SCD1 y SCD2)...
+2026-11-30 14:13:10,474 - [INFO] - VALIDACIÓN DIMENSIONES COMPRAS OK: dim_proveedor=20 (vigentes=20), dim_bodega=5.
+2026-11-30 14:13:10,475 - [INFO] - Construyendo fact_compras_proveedor con Surrogate Keys...
+2026-11-30 14:13:10,496 - [INFO] - Ejecutando validaciones de fact_compras_proveedor...
+2026-11-30 14:13:10,499 - [INFO] - VALIDACIÓN sk_proveedor: 8 registros con valor por defecto (-1).
+2026-11-30 14:13:10,499 - [INFO] - VALIDACIÓN sk_bodega: 19 registros con valor por defecto (-1).
+2026-11-30 14:13:10,500 - [INFO] - VALIDACIÓN sk_producto: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:10,500 - [INFO] - VALIDACIÓN sk_sucursal: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:10,501 - [INFO] - VALIDACIÓN sk_estado_orden: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:10,501 - [INFO] - VALIDACIÓN sk_tiempo_pedido: 0 registros con valor por defecto (19000101).
+2026-11-30 14:13:10,502 - [INFO] - VALIDACIÓN sk_tiempo_recepcion: 93 registros con valor por defecto (19000101).
+2026-11-30 14:13:10,503 - [INFO] - VALIDACIÓN FACT_COMPRAS OK: 300 órdenes, 5440/9710 unidades recibidas, monto total compra 1473607000.
+2026-11-30 14:13:10,503 - [INFO] - Cargando tablas de compras a proveedores a SQLite...
+2026-11-30 14:13:10,514 - [INFO] - [OK] Tabla 'dim_proveedor' (SCD Tipo 2) cargada.
+2026-11-30 14:13:10,531 - [INFO] - [OK] Tabla 'dim_bodega' (SCD Tipo 1) cargada.
+2026-11-30 14:13:10,533 - [INFO] - [OK] Tabla 'dim_estado_orden' cargada.
+2026-11-30 14:13:10,545 - [INFO] - [OK] Tabla 'dim_tiempo' conformada actualizada.
+2026-11-30 14:13:10,554 - [INFO] - [OK] Tabla 'fact_compras_proveedor' cargada (300 registros).
+2026-11-30 14:13:10,556 - [INFO] - [OK] Índices analíticos de compras creados en SQLite.
+2026-11-30 14:13:10,568 - [INFO] - VALIDACIÓN POST-CARGA SQLITE (COMPRAS) OK: todos los conteos coinciden.
+2026-11-30 14:13:10,568 - [INFO] - ==================================================
+2026-11-30 14:13:10,579 - [INFO] - PROCESO ETL COMPRAS A PROVEEDORES FINALIZADO EXITOSAMENTE
+2026-11-30 14:13:10,579 - [INFO] - ==================================================
+2026-11-30 14:13:13,523 - [INFO] - ==================================================
+2026-11-30 14:13:13,523 - [INFO] - INICIANDO PROCESO ETL - INVENTARIO POR BODEGA
+2026-11-30 14:13:13,527 - [INFO] - ==================================================
+2026-11-30 14:13:13,573 - [INFO] - Cargado 'inventario_bodegas.csv' (797 registros).
+2026-11-30 14:13:13,607 - [INFO] - INVENTARIO_BODEGAS: 780 snapshots limpios (5 incompletos descartados, 12 duplicados resueltos, 31 stocks negativos ajustados a 0).
+2026-11-30 14:13:13,617 - [INFO] - INVENTARIO_BODEGAS: Guardado en 'C:\Users\sebas\Downloads\ev_2_datos-main\ev_2_datos-main\ev_2_datos-main\data\capa_silver\inventario_bodegas_silver.csv'.
+2026-11-30 14:13:13,618 - [INFO] - Ejecutando validaciones Silver de inventario...
+2026-11-30 14:13:13,620 - [INFO] - VALIDACIÓN SILVER INVENTARIO OK: 780 snapshots mensuales.
+2026-11-30 14:13:13,620 - [INFO] - Consultando dimensiones conformadas desde Gold para inventario...
+2026-11-30 14:13:13,628 - [INFO] - Construyendo dim_estado_stock...
+2026-11-30 14:13:13,629 - [INFO] - dim_estado_stock: carga inicial de 4 estados.
+2026-11-30 14:13:13,641 - [INFO] - dim_tiempo conformada: se incorporaron 1 fechas nuevas de inventario.
+2026-11-30 14:13:13,647 - [INFO] - VALIDACIÓN DIMENSIONES INVENTARIO OK: dim_estado_stock=4.
+2026-11-30 14:13:13,647 - [INFO] - Construyendo fact_inventario (Snapshot Periódico) con Surrogate Keys...
+2026-11-30 14:13:13,658 - [INFO] - Ejecutando validaciones de fact_inventario...
+2026-11-30 14:13:13,665 - [INFO] - VALIDACIÓN sk_tiempo: 0 registros con valor por defecto (19000101).
+2026-11-30 14:13:13,666 - [INFO] - VALIDACIÓN sk_producto: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:13,666 - [INFO] - VALIDACIÓN sk_bodega: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:13,667 - [INFO] - VALIDACIÓN sk_sucursal: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:13,667 - [INFO] - VALIDACIÓN sk_estado_stock: 0 registros con valor por defecto (-1).
+2026-11-30 14:13:13,668 - [INFO] - VALIDACIÓN FACT_INVENTARIO OK: 780 snapshots mensuales. Último corte (20251231): stock=654 unid., valor=$356,791,000, a reponer=183 unid.
+2026-11-30 14:13:13,668 - [INFO] - Cargando tablas de inventario a SQLite...
+2026-11-30 14:13:13,692 - [INFO] - [OK] Tabla 'dim_estado_stock' cargada.
+2026-11-30 14:13:13,704 - [INFO] - [OK] Tabla 'dim_tiempo' conformada actualizada.
+2026-11-30 14:13:13,717 - [INFO] - [OK] Tabla 'fact_inventario' cargada (780 snapshots).
+2026-11-30 14:13:13,720 - [INFO] - [OK] Índices analíticos de inventario creados en SQLite.
+2026-11-30 14:13:13,742 - [INFO] - VALIDACIÓN POST-CARGA INVENTARIO SQLITE OK: todos los conteos coinciden.
+2026-11-30 14:13:13,742 - [INFO] - ==================================================
+2026-11-30 14:13:13,745 - [INFO] - PROCESO ETL INVENTARIO FINALIZADO EXITOSAMENTE
+2026-11-30 14:13:13,745 - [INFO] - ==================================================

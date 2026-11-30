@@ -1,0 +1,8 @@
+# Documentación local (no subir a GitHub)
+README.txt
+
+# Archivos temporales de Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
