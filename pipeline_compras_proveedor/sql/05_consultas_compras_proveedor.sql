@@ -7,7 +7,7 @@
 -- PARTE A: VALIDACIONES DE CALIDAD, INTEGRIDAD Y SCD
 -- =============================================================================
 
--- A1. Total de órdenes cargadas (esperado: 300)
+-- A1. Total de órdenes cargadas (esperado: 900 · periodo 2023-2025)
 SELECT COUNT(*) AS total_ordenes_compra
 FROM fact_compras_proveedor;
 

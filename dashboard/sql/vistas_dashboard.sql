@@ -13,7 +13,7 @@ SELECT
     t.fecha,
     t.anio,
     t.trimestre,
-    'Q' || t.trimestre                                   AS trimestre_etiqueta,
+    t.anio || '-Q' || t.trimestre                        AS trimestre_etiqueta,
     t.mes,
     t.nombre_mes,
     t.dia,
@@ -58,7 +58,7 @@ SELECT
     tp.fecha                                             AS fecha_pedido,
     tp.anio                                              AS anio_pedido,
     tp.trimestre                                         AS trimestre_pedido,
-    'Q' || tp.trimestre                                  AS trimestre_etiqueta,
+    tp.anio || '-Q' || tp.trimestre                      AS trimestre_etiqueta,
     tp.mes                                               AS mes_pedido,
     tp.nombre_mes                                        AS nombre_mes_pedido,
     f.sk_tiempo_recepcion,
@@ -160,7 +160,7 @@ SELECT
     t.fecha,
     t.anio,
     t.trimestre,
-    'Q' || t.trimestre                                   AS trimestre_etiqueta,
+    t.anio || '-Q' || t.trimestre                        AS trimestre_etiqueta,
     t.mes,
     t.nombre_mes,
     p.sk_producto,
@@ -208,7 +208,7 @@ dev_mes AS (
 SELECT
     v.anio,
     v.trimestre,
-    'Q' || v.trimestre                AS trimestre_etiqueta,
+    v.anio || '-Q' || v.trimestre     AS trimestre_etiqueta,
     v.mes,
     v.venta_bruta,
     v.transacciones,
@@ -297,7 +297,7 @@ SELECT
     t.fecha                                              AS fecha_corte,
     t.anio,
     t.trimestre,
-    'Q' || t.trimestre                                   AS trimestre_etiqueta,
+    t.anio || '-Q' || t.trimestre                        AS trimestre_etiqueta,
     t.mes,
     t.nombre_mes,
     CASE WHEN f.sk_tiempo = (SELECT MAX(sk_tiempo) FROM fact_inventario) THEN 1 ELSE 0 END AS es_ultimo_corte,
@@ -337,7 +337,7 @@ CREATE VIEW vw_dashboard_inventario_mensual AS
 SELECT
     t.anio,
     t.trimestre,
-    'Q' || t.trimestre                                                        AS trimestre_etiqueta,
+    t.anio || '-Q' || t.trimestre                                             AS trimestre_etiqueta,
     t.mes,
     f.sk_tiempo,
     t.fecha                                                                   AS fecha_corte,
@@ -355,11 +355,15 @@ JOIN dim_tiempo       t  ON f.sk_tiempo       = t.sk_tiempo
 JOIN dim_estado_stock es ON f.sk_estado_stock = es.sk_estado_stock
 GROUP BY t.anio, t.trimestre, t.mes, f.sk_tiempo, t.fecha;
 
--- Cruce conformado: stock del último corte (fact_inventario) vs demanda anual (fact_ventas)
+-- Cruce conformado: stock del último corte (fact_inventario) vs demanda anual del último año (fact_ventas)
 DROP VIEW IF EXISTS vw_dashboard_cobertura_producto;
 CREATE VIEW vw_dashboard_cobertura_producto AS
 WITH ultimo_corte AS (
-    SELECT MAX(sk_tiempo) AS sk_tiempo_max FROM fact_inventario
+    SELECT f.sk_tiempo AS sk_tiempo_max, t.anio AS anio_vigente
+    FROM fact_inventario f
+    JOIN dim_tiempo t ON f.sk_tiempo = t.sk_tiempo
+    ORDER BY f.sk_tiempo DESC
+    LIMIT 1
 ),
 inv_actual AS (
     SELECT
@@ -376,10 +380,12 @@ inv_actual AS (
 ),
 ventas_anuales AS (
     SELECT
-        sk_producto,
-        SUM(CASE WHEN es_anulacion_o_devolucion = 0 THEN cantidad ELSE 0 END) AS unidades_vendidas_netas
-    FROM fact_ventas
-    GROUP BY sk_producto
+        v.sk_producto,
+        SUM(CASE WHEN v.es_anulacion_o_devolucion = 0 THEN v.cantidad ELSE 0 END) AS unidades_vendidas_netas
+    FROM fact_ventas v
+    JOIN dim_tiempo   t  ON v.sk_tiempo = t.sk_tiempo
+    JOIN ultimo_corte uc ON t.anio      = uc.anio_vigente
+    GROUP BY v.sk_producto
 )
 SELECT
     p.sk_producto,

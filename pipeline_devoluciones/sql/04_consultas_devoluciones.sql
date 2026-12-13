@@ -9,7 +9,7 @@
 -- PARTE A: VALIDACIONES
 -- =============================================================================
 
--- A1. Total de registros cargados (esperado: 40)
+-- A1. Total de registros cargados (esperado: 121 · periodo 2023-2025)
 SELECT COUNT(*) AS total_devoluciones
 FROM fact_devoluciones;
 
@@ -50,7 +50,7 @@ SELECT
     SUM(CASE WHEN sk_tiempo             = 19000101 THEN 1 ELSE 0 END) AS fecha_sin_match
 FROM fact_devoluciones;
 
--- A5. Montos y cantidades (esperado: 0 inválidos; monto total 7.968.000)
+-- A5. Montos y cantidades (esperado: 0 inválidos; monto total 23.914.000)
 SELECT
     SUM(CASE WHEN monto_devuelto    <= 0 THEN 1 ELSE 0 END) AS montos_invalidos,
     SUM(CASE WHEN cantidad_devuelta <= 0 THEN 1 ELSE 0 END) AS cantidades_invalidas,

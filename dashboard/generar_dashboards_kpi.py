@@ -151,6 +151,159 @@ th { background: #F8FAFC; color: #334155; font-weight: 600; }
 .drill-nota { font-size: 12px; color: #64748B; margin: 0 0 8px 0; }
 .drill-tabla { overflow-x: auto; max-height: 420px; overflow-y: auto; }
 .drill-tabla td.num, .drill-tabla th.num { text-align: right; }
+.vista-global-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #E2E8F0;
+}
+.vista-global-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    margin-right: 4px;
+}
+.vista-btn {
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #0F172A;
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.vista-btn:hover { background: #E2E8F0; }
+.vista-btn.activo {
+    background: #0072B2;
+    color: #FFFFFF;
+    border-color: #0072B2;
+}
+.badge-vista {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #E0F2FE;
+    color: #0369A1;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+"""
+
+TITULOS_DINAMICOS_JS = r"""
+(function () {
+  function iniciarTitulosDinamicos() {
+    if (typeof Plotly === 'undefined') { return setTimeout(iniciarTitulosDinamicos, 100); }
+    var cfgEl = document.getElementById('titulos-dinamicos-config');
+    if (!cfgEl) return;
+    var cfg = JSON.parse(cfgEl.textContent);
+    var listos = cfg.graficos.every(function (g) {
+      var el = document.getElementById(g.div_id);
+      return el && typeof el.on === 'function' && Array.isArray(el.data);
+    });
+    if (!listos) { return setTimeout(iniciarTitulosDinamicos, 100); }
+
+    var h1 = document.getElementById('dashboard-titulo');
+    var subHeader = document.getElementById('dashboard-subtitulo');
+    var globalBtns = Array.prototype.slice.call(document.querySelectorAll('.vista-btn'));
+
+    function indiceActivo(divId) {
+      var g = document.getElementById(divId);
+      if (!g || !g.data) return 0;
+      for (var i = 0; i < g.data.length; i++) {
+        if (g.data[i].visible !== false) return i;
+      }
+      return 0;
+    }
+
+    function actualizarTextoGrafico(gCfg, idx) {
+      var vista = gCfg.vistas[idx] || gCfg.vistas[0];
+      if (!vista) return;
+      var tEl = document.getElementById(gCfg.titulo_id);
+      var sEl = document.getElementById(gCfg.subtitulo_id);
+      if (tEl) {
+        tEl.textContent = vista.titulo;
+        if (vista.badge) {
+          var sp = document.createElement('span');
+          sp.className = 'badge-vista';
+          sp.textContent = vista.badge;
+          tEl.appendChild(sp);
+        }
+      }
+      if (sEl) sEl.textContent = vista.subtitulo;
+    }
+
+    function actualizarHeaderTemporal() {
+      if (!cfg.header_vistas || !cfg.header_vistas.length) return;
+      var temporales = cfg.graficos.filter(function (g) { return g.es_temporal; });
+      if (!temporales.length) return;
+      var indices = temporales.map(function (g) { return indiceActivo(g.div_id); });
+      var todosIguales = indices.every(function (v) { return v === indices[0]; });
+      var idxComun = todosIguales ? indices[0] : -1;
+
+      if (idxComun >= 0 && cfg.header_vistas[idxComun]) {
+        h1.textContent = cfg.header_vistas[idxComun].titulo;
+        if (subHeader) subHeader.textContent = cfg.header_vistas[idxComun].subtitulo;
+      } else if (cfg.header_mixto) {
+        h1.textContent = cfg.header_mixto.titulo;
+        if (subHeader) subHeader.textContent = cfg.header_mixto.subtitulo;
+      }
+      globalBtns.forEach(function (btn) {
+        var bIdx = Number(btn.getAttribute('data-vista-idx'));
+        btn.classList.toggle('activo', bIdx === idxComun);
+      });
+    }
+
+    function cerrarDrill(gCfg) {
+      var p = document.getElementById(gCfg.panel_id);
+      if (p) { p.classList.remove('activo'); p.innerHTML = ''; }
+    }
+
+    cfg.graficos.forEach(function (gCfg) {
+      var div = document.getElementById(gCfg.div_id);
+      div.on('plotly_buttonclicked', function (ev) {
+        var idx = (ev && typeof ev.active === 'number') ? ev.active : indiceActivo(gCfg.div_id);
+        actualizarTextoGrafico(gCfg, idx);
+        cerrarDrill(gCfg);
+        setTimeout(actualizarHeaderTemporal, 20);
+      });
+      div.on('plotly_restyle', function () {
+        var idx = indiceActivo(gCfg.div_id);
+        actualizarTextoGrafico(gCfg, idx);
+        if (gCfg.es_temporal) actualizarHeaderTemporal();
+      });
+    });
+
+    globalBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = Number(btn.getAttribute('data-vista-idx'));
+        cfg.graficos.forEach(function (gCfg) {
+          if (!gCfg.es_temporal) return;
+          var div = document.getElementById(gCfg.div_id);
+          var menu = div && div.layout && div.layout.updatemenus && div.layout.updatemenus[0];
+          if (menu && menu.buttons && menu.buttons[idx]) {
+            var args = menu.buttons[idx].args || [];
+            var traceUpdate = args[0] || {};
+            var layoutUpdate = Object.assign({}, args[1] || {}, { 'updatemenus[0].active': idx });
+            Plotly.update(div, traceUpdate, layoutUpdate);
+            actualizarTextoGrafico(gCfg, idx);
+            cerrarDrill(gCfg);
+          }
+        });
+        actualizarHeaderTemporal();
+      });
+    });
+  }
+
+  if (document.readyState === 'complete') iniciarTitulosDinamicos();
+  else window.addEventListener('load', iniciarTitulosDinamicos);
+})();
 """
 
 DRILL_JS = r"""
@@ -361,8 +514,45 @@ def _fmt_millones(valor):
     return f"${valor / 1_000_000:,.1f}M".replace(",", ".")
 
 
-def _menu_drilldown_tiempo():
+def _ref_hline_layout(y_val, texto):
+    """Devuelve shapes y annotations equivalentes a una línea horizontal de meta/referencia."""
+    return {
+        "shapes": [dict(
+            type="line",
+            xref="paper",
+            x0=0,
+            x1=1,
+            yref="y",
+            y0=y_val,
+            y1=y_val,
+            line=dict(dash="dash", color=COLOR_META, width=1.5),
+        )],
+        "annotations": [dict(
+            xref="paper",
+            x=1.0,
+            xanchor="right",
+            yref="y",
+            y=y_val,
+            yanchor="bottom",
+            yshift=4,
+            text=texto,
+            showarrow=False,
+            font=dict(size=12, color=COLOR_META),
+            bgcolor="rgba(255,255,255,0.85)",
+        )],
+    }
+
+
+def _menu_drilldown_tiempo(ref_mensual=None, prefijo_ref=None):
     """Botones interactivos Plotly para drill-down temporal (Mes / Trimestre / Año)."""
+    args_mes = {"xaxis.title.text": "Mes", "xaxis.tickangle": -45}
+    args_trim = {"xaxis.title.text": "Trimestre", "xaxis.tickangle": -45}
+    args_anio = {"xaxis.title.text": "Año", "xaxis.tickangle": 0}
+    if ref_mensual is not None and prefijo_ref:
+        args_mes.update(_ref_hline_layout(ref_mensual, f"{prefijo_ref} mensual: {_fmt_millones(ref_mensual)}"))
+        args_trim.update(_ref_hline_layout(ref_mensual * 3, f"{prefijo_ref} trimestral: {_fmt_millones(ref_mensual * 3)}"))
+        args_anio.update(_ref_hline_layout(ref_mensual * 12, f"{prefijo_ref} anual: {_fmt_millones(ref_mensual * 12)}"))
+
     return [dict(
         type="buttons",
         direction="right",
@@ -374,18 +564,24 @@ def _menu_drilldown_tiempo():
         bordercolor="#CBD5E1",
         font=dict(size=12, color="#0F172A"),
         buttons=[
-            dict(label="Mes", method="update",
-                 args=[{"visible": [True, False, False]}, {"xaxis.title.text": "Mes"}]),
-            dict(label="Trimestre", method="update",
-                 args=[{"visible": [False, True, False]}, {"xaxis.title.text": "Trimestre"}]),
-            dict(label="Año", method="update",
-                 args=[{"visible": [False, False, True]}, {"xaxis.title.text": "Año"}]),
+            dict(label="Mes", method="update", args=[{"visible": [True, False, False]}, args_mes]),
+            dict(label="Trimestre", method="update", args=[{"visible": [False, True, False]}, args_trim]),
+            dict(label="Año", method="update", args=[{"visible": [False, False, True]}, args_anio]),
         ],
     )]
 
 
+def _rango_anios_txt(anios):
+    vals = sorted({int(a) for a in pd.Series(anios).dropna().tolist()})
+    if not vals:
+        return ""
+    if len(vals) == 1:
+        return f"Año {vals[0]}"
+    return f"Periodo {vals[0]}–{vals[-1]} ({len(vals)} años)"
+
+
 def _armar_html(titulo, subtitulo, fuente, actualizado, tarjetas_html, bloques_graficos, ficha_filas,
-                secciones_extra_html=""):
+                secciones_extra_html="", header_vistas=None, header_mixto=None):
     filas_ficha_html = "\n".join(
         f"<tr><td><strong>{f['kpi']}</strong></td><td>{f['formula']}</td>"
         f"<td><code>{f['fuente']}</code></td><td>{f['umbral']}</td><td>{f['dueno']}</td></tr>"
@@ -394,8 +590,14 @@ def _armar_html(titulo, subtitulo, fuente, actualizado, tarjetas_html, bloques_g
     graficos_html = ""
     drill_cfgs = []
     drill_datos_html = ""
+    titulos_cfg_graficos = []
+
     for i, b in enumerate(bloques_graficos):
         div_id = f"grafico-{i}"
+        titulo_id = f"story-title-{i}"
+        subtitulo_id = f"story-sub-{i}"
+        panel_id = f"drill-{i}-panel"
+
         plot_div = b['fig'].to_html(
             full_html=False,
             include_plotlyjs=True if i == 0 else False,
@@ -416,12 +618,31 @@ def _armar_html(titulo, subtitulo, fuente, actualizado, tarjetas_html, bloques_g
             drill_html = (
                 f"<p class='drill-hint'>🔎 Drill down: toca una barra o punto del gráfico "
                 f"({html.escape(niveles_txt)})</p>"
-                f"<div class='drill' id='{cfg_id}-panel'></div>"
+                f"<div class='drill' id='{panel_id}'></div>"
             )
+
+        vistas = b.get('vistas')
+        if vistas:
+            titulos_cfg_graficos.append({
+                'div_id': div_id,
+                'titulo_id': titulo_id,
+                'subtitulo_id': subtitulo_id,
+                'panel_id': panel_id,
+                'es_temporal': bool(b.get('es_temporal')),
+                'vistas': vistas,
+            })
+            v0 = vistas[0]
+            badge_html = f"<span class='badge-vista'>{html.escape(v0['badge'])}</span>" if v0.get('badge') else ""
+            tit_ini = f"{html.escape(v0['titulo'])}{badge_html}"
+            sub_ini = html.escape(v0['subtitulo'])
+        else:
+            tit_ini = b['titulo']
+            sub_ini = b['subtitulo']
+
         graficos_html += (
             f"<section class='chart-card'>"
-            f"<h2 class='story-title'>{b['titulo']}</h2>"
-            f"<p class='story-sub'>{b['subtitulo']}</p>"
+            f"<h2 class='story-title' id='{titulo_id}'>{tit_ini}</h2>"
+            f"<p class='story-sub' id='{subtitulo_id}'>{sub_ini}</p>"
             f"{hint_top_html}"
             f"{plot_div}"
             f"{drill_html}"
@@ -435,6 +656,30 @@ def _armar_html(titulo, subtitulo, fuente, actualizado, tarjetas_html, bloques_g
             + f"<script>{DRILL_JS}</script>"
         )
 
+    barra_global = ""
+    scripts_dinamicos = ""
+    if header_vistas:
+        titulo = header_vistas[0]['titulo']
+        subtitulo = header_vistas[0]['subtitulo']
+        barra_global = (
+            "<div class='vista-global-bar'>"
+            "<span class='vista-global-label'>Vista global del dashboard:</span>"
+            "<button type='button' class='vista-btn activo' data-vista-idx='0'>Vista Mensual</button>"
+            "<button type='button' class='vista-btn' data-vista-idx='1'>Vista Trimestral</button>"
+            "<button type='button' class='vista-btn' data-vista-idx='2'>Vista Anual</button>"
+            "</div>"
+        )
+    if titulos_cfg_graficos:
+        cfg_dinamico = {
+            'header_vistas': header_vistas or [],
+            'header_mixto': header_mixto,
+            'graficos': titulos_cfg_graficos,
+        }
+        scripts_dinamicos = (
+            f"\n  <script type='application/json' id='titulos-dinamicos-config'>{_json_seguro(cfg_dinamico)}</script>\n"
+            f"  <script>{TITULOS_DINAMICOS_JS}</script>"
+        )
+
     return f"""<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -446,9 +691,10 @@ def _armar_html(titulo, subtitulo, fuente, actualizado, tarjetas_html, bloques_g
 <body>
   <div class="container">
     <header>
-      <h1>{titulo}</h1>
-      <p>{subtitulo}</p>
+      <h1 id="dashboard-titulo">{titulo}</h1>
+      <p id="dashboard-subtitulo">{subtitulo}</p>
       <div class="meta-bar">Fuente: <code>{fuente}</code> · Última actualización automática: <strong>{actualizado}</strong></div>
+      {barra_global}
     </header>
     <section class="kpi-grid">{tarjetas_html}</section>
     {graficos_html}
@@ -465,7 +711,7 @@ def _armar_html(titulo, subtitulo, fuente, actualizado, tarjetas_html, bloques_g
       </table>
     </section>
   </div>
-  {scripts_drill}
+  {scripts_drill}{scripts_dinamicos}
 </body>
 </html>
 """
@@ -486,24 +732,24 @@ def _tarjeta(label, valor, ok, estado_txt, detalle):
 def construir_dashboard_ventas(df_ventas, actualizado):
     """Construye el HTML de KPIs de Ventas con drill-down temporal y por clic."""
     mensual = (
-        df_ventas.groupby(['mes', 'mes_etiqueta'], as_index=False)
+        df_ventas.groupby(['anio', 'mes', 'mes_etiqueta'], as_index=False)
         .agg(
             venta_neta=('venta_neta', 'sum'),
             total_trx=('id_transaccion', 'count'),
             anuladas=('es_anulacion_o_devolucion', 'sum'),
         )
-        .sort_values('mes')
+        .sort_values(['anio', 'mes'])
     )
     mensual['tasa_anul_pct'] = (100.0 * mensual['anuladas'] / mensual['total_trx']).round(1)
 
     trimestral = (
-        df_ventas.groupby(['trimestre', 'trimestre_etiqueta'], as_index=False)
+        df_ventas.groupby(['anio', 'trimestre', 'trimestre_etiqueta'], as_index=False)
         .agg(
             venta_neta=('venta_neta', 'sum'),
             total_trx=('id_transaccion', 'count'),
             anuladas=('es_anulacion_o_devolucion', 'sum'),
         )
-        .sort_values('trimestre')
+        .sort_values(['anio', 'trimestre'])
     )
     trimestral['tasa_anul_pct'] = (100.0 * trimestral['anuladas'] / trimestral['total_trx']).round(1)
 
@@ -518,6 +764,7 @@ def construir_dashboard_ventas(df_ventas, actualizado):
     )
     anual['anio_txt'] = anual['anio'].astype(int).astype(str)
     anual['tasa_anul_pct'] = (100.0 * anual['anuladas'] / anual['total_trx']).round(1)
+    periodo_txt = _rango_anios_txt(anual['anio'])
 
     total_venta_neta = float(df_ventas['venta_neta'].sum())
     prom_mensual = float(mensual['venta_neta'].mean())
@@ -534,22 +781,25 @@ def construir_dashboard_ventas(df_ventas, actualizado):
 
     # --- Gráfico V1: Venta Neta con drill-down (Mes / Trimestre / Año) ---
     colores_v1 = [COLOR_TEAL if v >= META_VENTA_NETA_MENSUAL else COLOR_AZUL for v in mensual['venta_neta']]
+    colores_v1_q = [COLOR_TEAL if v >= META_VENTA_NETA_MENSUAL * 3 else COLOR_AZUL for v in trimestral['venta_neta']]
+    colores_v1_a = [COLOR_TEAL if v >= META_VENTA_NETA_MENSUAL * 12 else COLOR_AZUL for v in anual['venta_neta']]
+    mostrar_txt_m_v1 = total_meses <= 18
     fig_v1 = go.Figure()
     fig_v1.add_trace(go.Scatter(
         x=mensual['mes_etiqueta'],
         y=mensual['venta_neta'],
-        mode='lines+markers+text',
-        text=[_fmt_millones(v) for v in mensual['venta_neta']],
+        mode='lines+markers+text' if mostrar_txt_m_v1 else 'lines+markers',
+        text=[_fmt_millones(v) for v in mensual['venta_neta']] if mostrar_txt_m_v1 else None,
         textposition='top center',
-        line=dict(color=COLOR_AZUL, width=3),
-        marker=dict(size=10, color=colores_v1, line=dict(color='#FFFFFF', width=1.5)),
+        line=dict(color=COLOR_AZUL, width=2.5),
+        marker=dict(size=8 if not mostrar_txt_m_v1 else 10, color=colores_v1, line=dict(color='#FFFFFF', width=1.2)),
         hovertemplate='%{x}<br>Venta Neta: $%{y:,.0f}<extra></extra>',
         visible=True,
     ))
     fig_v1.add_trace(go.Bar(
         x=trimestral['trimestre_etiqueta'],
         y=trimestral['venta_neta'],
-        marker_color=COLOR_AZUL,
+        marker_color=colores_v1_q,
         text=[_fmt_millones(v) for v in trimestral['venta_neta']],
         textposition='outside',
         hovertemplate='%{x}<br>Venta Neta Trimestral: $%{y:,.0f}<extra></extra>',
@@ -558,31 +808,27 @@ def construir_dashboard_ventas(df_ventas, actualizado):
     fig_v1.add_trace(go.Bar(
         x=anual['anio_txt'],
         y=anual['venta_neta'],
-        marker_color=COLOR_TEAL,
+        marker_color=colores_v1_a,
         text=[_fmt_millones(v) for v in anual['venta_neta']],
         textposition='outside',
         hovertemplate='Año %{x}<br>Venta Neta Anual: $%{y:,.0f}<extra></extra>',
         visible=False,
     ))
-    fig_v1.add_hline(
-        y=META_VENTA_NETA_MENSUAL,
-        line_dash='dash',
-        line_color=COLOR_META,
-        annotation_text=f"Meta mensual: {_fmt_millones(META_VENTA_NETA_MENSUAL)}",
-        annotation_position="top right",
-    )
+    ref_v1 = _ref_hline_layout(META_VENTA_NETA_MENSUAL, f"Meta mensual: {_fmt_millones(META_VENTA_NETA_MENSUAL)}")
     fig_v1.update_layout(
-        height=400,
-        margin=dict(l=20, r=20, t=55, b=20),
+        height=440,
+        margin=dict(l=20, r=20, t=55, b=95),
         plot_bgcolor='#FFFFFF',
-        updatemenus=_menu_drilldown_tiempo(),
+        updatemenus=_menu_drilldown_tiempo(ref_mensual=META_VENTA_NETA_MENSUAL, prefijo_ref="Meta"),
+        shapes=ref_v1["shapes"],
+        annotations=ref_v1["annotations"],
         yaxis=dict(title='Venta Neta (CLP)', tickprefix='$', gridcolor='#E2E8F0', rangemode='tozero'),
-        xaxis=dict(title='Mes'),
+        xaxis=dict(title='Mes', type='category', tickangle=-45, automargin=True),
         showlegend=False,
     )
 
     titulo_v1 = (
-        f"La venta neta sumó {_fmt_millones(total_venta_neta)}: {meses_en_meta_v1} de {total_meses} meses "
+        f"La venta neta sumó {_fmt_millones(total_venta_neta)} ({periodo_txt}): {meses_en_meta_v1} de {total_meses} meses "
         f"superaron la meta de {_fmt_millones(META_VENTA_NETA_MENSUAL)}"
     )
     sub_v1 = (
@@ -599,7 +845,7 @@ def construir_dashboard_ventas(df_ventas, actualizado):
         x=mensual['mes_etiqueta'],
         y=mensual['tasa_anul_pct'],
         marker_color=colores_v3_m,
-        text=[f"{t:.1f}%" for t in mensual['tasa_anul_pct']],
+        text=[f"{t:.1f}%" for t in mensual['tasa_anul_pct']] if mostrar_txt_m_v1 else None,
         textposition='outside',
         hovertemplate='%{x}<br>Anulación/Devolución: %{y:.1f}%<extra></extra>',
         visible=True,
@@ -628,14 +874,15 @@ def construir_dashboard_ventas(df_ventas, actualizado):
         line_color=COLOR_META,
         annotation_text=f"Umbral máximo: {UMBRAL_ANULACION_PCT:.0f}%",
         annotation_position="top right",
+        annotation_bgcolor="rgba(255,255,255,0.85)",
     )
     fig_v3.update_layout(
-        height=400,
-        margin=dict(l=20, r=20, t=55, b=20),
+        height=440,
+        margin=dict(l=20, r=20, t=55, b=95),
         plot_bgcolor='#FFFFFF',
         updatemenus=_menu_drilldown_tiempo(),
         yaxis=dict(title='Tasa (%)', ticksuffix='%', gridcolor='#E2E8F0', range=[0, max(mensual['tasa_anul_pct'].max() * 1.25, 30)]),
-        xaxis=dict(title='Mes'),
+        xaxis=dict(title='Mes', type='category', tickangle=-45, automargin=True),
         showlegend=False,
     )
 
@@ -709,15 +956,59 @@ def construir_dashboard_ventas(df_ventas, actualizado):
         },
     ]
 
+    q_meta_v1 = int((trimestral['venta_neta'] >= META_VENTA_NETA_MENSUAL * 3).sum())
+    a_meta_v1 = int((anual['venta_neta'] >= META_VENTA_NETA_MENSUAL * 12).sum())
+    pk_q1, mn_q1 = trimestral.loc[trimestral['venta_neta'].idxmax()], trimestral.loc[trimestral['venta_neta'].idxmin()]
+    pk_a1, mn_a1 = anual.loc[anual['venta_neta'].idxmax()], anual.loc[anual['venta_neta'].idxmin()]
+
+    q_al_v3 = int((trimestral['tasa_anul_pct'] > UMBRAL_ANULACION_PCT).sum())
+    a_al_v3 = int((anual['tasa_anul_pct'] > UMBRAL_ANULACION_PCT).sum())
+    pk_q3, mn_q3 = trimestral.loc[trimestral['tasa_anul_pct'].idxmax()], trimestral.loc[trimestral['tasa_anul_pct'].idxmin()]
+    pk_a3, mn_a3 = anual.loc[anual['tasa_anul_pct'].idxmax()], anual.loc[anual['tasa_anul_pct'].idxmin()]
+
     return _armar_html(
-        titulo="DataRetail 360 · Dashboard KPI de Ventas",
-        subtitulo="Seguimiento automático de Venta Neta Mensual y Tasa de Anulación/Devolución desde Capa Gold (pipeline_ventas).",
+        titulo="DataRetail 360 · Dashboard KPI de Ventas (Vista Mensual)",
+        subtitulo=f"Seguimiento mensual de Venta Neta y Tasa de Anulación/Devolución ({periodo_txt}) desde Capa Gold (pipeline_ventas).",
+        header_vistas=[
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Ventas (Vista Mensual)',
+             'subtitulo': f'Seguimiento mensual de Venta Neta y Tasa de Anulación/Devolución ({periodo_txt} · {total_meses} meses) desde Capa Gold.'},
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Ventas (Vista Trimestral)',
+             'subtitulo': f'Evolución trimestral de Venta Neta y Tasa de Anulación/Devolución ({periodo_txt} · {len(trimestral)} trimestres) desde Capa Gold.'},
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Ventas (Vista Anual)',
+             'subtitulo': f'Comparativa anual de Venta Neta y Tasa de Anulación/Devolución ({periodo_txt}) desde Capa Gold.'},
+        ],
+        header_mixto={
+            'titulo': 'DataRetail 360 · Dashboard KPI de Ventas (Vista Combinada)',
+            'subtitulo': f'Los gráficos muestran distintas granularidades temporales en paralelo ({periodo_txt}).',
+        },
         fuente="dataretail360_gold.db → vw_dashboard_ventas",
         actualizado=actualizado,
         tarjetas_html=tarjetas,
         bloques_graficos=[
             {
                 'titulo': titulo_v1, 'subtitulo': sub_v1, 'fig': fig_v1,
+                'es_temporal': True,
+                'vistas': [
+                    {'badge': 'Mensual', 'titulo': titulo_v1, 'subtitulo': sub_v1},
+                    {'badge': 'Trimestral',
+                     'titulo': (
+                         f"La venta neta trimestral sumó {_fmt_millones(total_venta_neta)} ({periodo_txt}): "
+                         f"{q_meta_v1} de {len(trimestral)} trimestres superaron la meta de {_fmt_millones(META_VENTA_NETA_MENSUAL * 3)}"
+                     ),
+                     'subtitulo': (
+                         f"Peak trimestral en {pk_q1['trimestre_etiqueta']} ({_fmt_millones(pk_q1['venta_neta'])}) "
+                         f"y mínimo en {mn_q1['trimestre_etiqueta']} ({_fmt_millones(mn_q1['venta_neta'])})."
+                     )},
+                    {'badge': 'Anual',
+                     'titulo': (
+                         f"La venta neta anual sumó {_fmt_millones(total_venta_neta)} ({periodo_txt}): "
+                         f"{a_meta_v1} de {len(anual)} años superaron la meta de {_fmt_millones(META_VENTA_NETA_MENSUAL * 12)}"
+                     ),
+                     'subtitulo': (
+                         f"Mejor año: {pk_a1['anio_txt']} ({_fmt_millones(pk_a1['venta_neta'])}) "
+                         f"frente a {mn_a1['anio_txt']} ({_fmt_millones(mn_a1['venta_neta'])})."
+                     )},
+                ],
                 'drill_hint': 'Drill-down temporal (dim_tiempo): haz clic en Mes, Trimestre o Año.',
                 'drill': _drill(
                     det_v,
@@ -733,6 +1024,28 @@ def construir_dashboard_ventas(df_ventas, actualizado):
             },
             {
                 'titulo': titulo_v3, 'subtitulo': sub_v3, 'fig': fig_v3,
+                'es_temporal': True,
+                'vistas': [
+                    {'badge': 'Mensual', 'titulo': titulo_v3, 'subtitulo': sub_v3},
+                    {'badge': 'Trimestral',
+                     'titulo': (
+                         f"Tasa trimestral de anulación/devolución: {tasa_global:.1f}% global "
+                         f"({q_al_v3} de {len(trimestral)} trimestres sobre {UMBRAL_ANULACION_PCT:.0f}%)"
+                     ),
+                     'subtitulo': (
+                         f"Mayor tasa en {pk_q3['trimestre_etiqueta']} ({pk_q3['tasa_anul_pct']:.1f}%) "
+                         f"y menor tasa en {mn_q3['trimestre_etiqueta']} ({mn_q3['tasa_anul_pct']:.1f}%)."
+                     )},
+                    {'badge': 'Anual',
+                     'titulo': (
+                         f"Tasa anual de anulación/devolución: {tasa_global:.1f}% global "
+                         f"({a_al_v3} de {len(anual)} años sobre {UMBRAL_ANULACION_PCT:.0f}%)"
+                     ),
+                     'subtitulo': (
+                         f"Año más alto: {pk_a3['anio_txt']} ({pk_a3['tasa_anul_pct']:.1f}%) "
+                         f"vs mejor año: {mn_a3['anio_txt']} ({mn_a3['tasa_anul_pct']:.1f}%)."
+                     )},
+                ],
                 'drill_hint': 'Drill-down temporal (dim_tiempo): haz clic en Mes, Trimestre o Año.',
                 'drill': _drill(
                     det_v,
@@ -755,25 +1068,25 @@ def construir_dashboard_ventas(df_ventas, actualizado):
 def construir_dashboard_compras(df_compras, df_margen, actualizado):
     """Construye el HTML de KPIs de Compras con drill-down temporal, por categoría y por clic."""
     mensual = (
-        df_compras.groupby(['mes_pedido', 'mes_etiqueta'], as_index=False)
+        df_compras.groupby(['anio_pedido', 'mes_pedido', 'mes_etiqueta'], as_index=False)
         .agg(
             unid_ped=('cantidad_pedida', 'sum'),
             unid_rec=('cantidad_recibida', 'sum'),
             monto_compra=('monto_total_compra', 'sum'),
             ordenes=('id_orden_compra', 'count'),
         )
-        .sort_values('mes_pedido')
+        .sort_values(['anio_pedido', 'mes_pedido'])
     )
     mensual['fill_rate_pct'] = (100.0 * mensual['unid_rec'] / mensual['unid_ped']).round(1)
 
     trimestral = (
-        df_compras.groupby(['trimestre_pedido', 'trimestre_etiqueta'], as_index=False)
+        df_compras.groupby(['anio_pedido', 'trimestre_pedido', 'trimestre_etiqueta'], as_index=False)
         .agg(
             unid_ped=('cantidad_pedida', 'sum'),
             unid_rec=('cantidad_recibida', 'sum'),
             monto_compra=('monto_total_compra', 'sum'),
         )
-        .sort_values('trimestre_pedido')
+        .sort_values(['anio_pedido', 'trimestre_pedido'])
     )
     trimestral['fill_rate_pct'] = (100.0 * trimestral['unid_rec'] / trimestral['unid_ped']).round(1)
 
@@ -788,6 +1101,7 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
     )
     anual['anio_txt'] = anual['anio_pedido'].astype(int).astype(str)
     anual['fill_rate_pct'] = (100.0 * anual['unid_rec'] / anual['unid_ped']).round(1)
+    periodo_txt = _rango_anios_txt(anual['anio_pedido'])
 
     unid_ped_tot = int(df_compras['cantidad_pedida'].sum())
     unid_rec_tot = int(df_compras['cantidad_recibida'].sum())
@@ -821,15 +1135,16 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
     colores_c1_m = [COLOR_TEAL if v >= META_FILL_RATE_PCT else COLOR_ALERTA for v in mensual['fill_rate_pct']]
     colores_c1_q = [COLOR_TEAL if v >= META_FILL_RATE_PCT else COLOR_ALERTA for v in trimestral['fill_rate_pct']]
     colores_c1_a = [COLOR_TEAL if v >= META_FILL_RATE_PCT else COLOR_ALERTA for v in anual['fill_rate_pct']]
+    mostrar_txt_m_c = total_meses <= 18
     fig_c1 = go.Figure()
     fig_c1.add_trace(go.Scatter(
         x=mensual['mes_etiqueta'],
         y=mensual['fill_rate_pct'],
-        mode='lines+markers+text',
-        text=[f"{v:.1f}%" for v in mensual['fill_rate_pct']],
+        mode='lines+markers+text' if mostrar_txt_m_c else 'lines+markers',
+        text=[f"{v:.1f}%" for v in mensual['fill_rate_pct']] if mostrar_txt_m_c else None,
         textposition='top center',
-        line=dict(color=COLOR_AZUL, width=3),
-        marker=dict(size=10, color=colores_c1_m, line=dict(color='#FFFFFF', width=1.5)),
+        line=dict(color=COLOR_AZUL, width=2.5),
+        marker=dict(size=8 if not mostrar_txt_m_c else 10, color=colores_c1_m, line=dict(color='#FFFFFF', width=1.2)),
         hovertemplate='%{x}<br>Fill Rate: %{y:.1f}%<extra></extra>',
         visible=True,
     ))
@@ -857,14 +1172,15 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
         line_color=COLOR_META,
         annotation_text=f"Meta Fill Rate: {META_FILL_RATE_PCT:.0f}%",
         annotation_position="top right",
+        annotation_bgcolor="rgba(255,255,255,0.85)",
     )
     fig_c1.update_layout(
-        height=400,
-        margin=dict(l=20, r=20, t=55, b=20),
+        height=440,
+        margin=dict(l=20, r=20, t=55, b=95),
         plot_bgcolor='#FFFFFF',
         updatemenus=_menu_drilldown_tiempo(),
         yaxis=dict(title='Fill Rate (%)', ticksuffix='%', gridcolor='#E2E8F0', range=[0, 108]),
-        xaxis=dict(title='Mes del pedido'),
+        xaxis=dict(title='Mes del pedido', type='category', tickangle=-45, automargin=True),
         showlegend=False,
     )
 
@@ -886,12 +1202,14 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
 
     # --- Gráfico C3: Monto de Aprovisionamiento con drill-down (Mes / Trimestre / Año) ---
     colores_c3 = [COLOR_ALERTA if m > PRESUPUESTO_COMPRAS_MENSUAL else COLOR_AZUL for m in mensual['monto_compra']]
+    colores_c3_q = [COLOR_ALERTA if m > PRESUPUESTO_COMPRAS_MENSUAL * 3 else COLOR_AZUL for m in trimestral['monto_compra']]
+    colores_c3_a = [COLOR_ALERTA if m > PRESUPUESTO_COMPRAS_MENSUAL * 12 else COLOR_TEAL for m in anual['monto_compra']]
     fig_c3 = go.Figure()
     fig_c3.add_trace(go.Bar(
         x=mensual['mes_etiqueta'],
         y=mensual['monto_compra'],
         marker_color=colores_c3,
-        text=[_fmt_millones(m) for m in mensual['monto_compra']],
+        text=[_fmt_millones(m) for m in mensual['monto_compra']] if mostrar_txt_m_c else None,
         textposition='outside',
         hovertemplate='%{x}<br>Monto Comprado: $%{y:,.0f}<extra></extra>',
         visible=True,
@@ -899,7 +1217,7 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
     fig_c3.add_trace(go.Bar(
         x=trimestral['trimestre_etiqueta'],
         y=trimestral['monto_compra'],
-        marker_color=COLOR_AZUL,
+        marker_color=colores_c3_q,
         text=[_fmt_millones(m) for m in trimestral['monto_compra']],
         textposition='outside',
         hovertemplate='%{x}<br>Monto Comprado Trimestral: $%{y:,.0f}<extra></extra>',
@@ -908,36 +1226,32 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
     fig_c3.add_trace(go.Bar(
         x=anual['anio_txt'],
         y=anual['monto_compra'],
-        marker_color=COLOR_TEAL,
+        marker_color=colores_c3_a,
         text=[_fmt_millones(m) for m in anual['monto_compra']],
         textposition='outside',
         hovertemplate='Año %{x}<br>Monto Comprado Anual: $%{y:,.0f}<extra></extra>',
         visible=False,
     ))
-    fig_c3.add_hline(
-        y=PRESUPUESTO_COMPRAS_MENSUAL,
-        line_dash='dash',
-        line_color=COLOR_META,
-        annotation_text=f"Referencia mensual: {_fmt_millones(PRESUPUESTO_COMPRAS_MENSUAL)}",
-        annotation_position="top right",
-    )
+    ref_c3 = _ref_hline_layout(PRESUPUESTO_COMPRAS_MENSUAL, f"Referencia mensual: {_fmt_millones(PRESUPUESTO_COMPRAS_MENSUAL)}")
     fig_c3.update_layout(
-        height=400,
-        margin=dict(l=20, r=20, t=55, b=20),
+        height=440,
+        margin=dict(l=20, r=20, t=55, b=95),
         plot_bgcolor='#FFFFFF',
-        updatemenus=_menu_drilldown_tiempo(),
+        updatemenus=_menu_drilldown_tiempo(ref_mensual=PRESUPUESTO_COMPRAS_MENSUAL, prefijo_ref="Referencia"),
+        shapes=ref_c3["shapes"],
+        annotations=ref_c3["annotations"],
         yaxis=dict(
             title='Monto Comprado Efectivo (CLP)',
             tickprefix='$',
             gridcolor='#E2E8F0',
             rangemode='tozero',
         ),
-        xaxis=dict(title='Mes del pedido'),
+        xaxis=dict(title='Mes del pedido', type='category', tickangle=-45, automargin=True),
         showlegend=False,
     )
 
     titulo_c3 = (
-        f"El aprovisionamiento efectivo acumuló {_fmt_millones(monto_total_c3)}: "
+        f"El aprovisionamiento efectivo acumuló {_fmt_millones(monto_total_c3)} ({periodo_txt}): "
         f"{meses_sobre_pres} de {total_meses} meses superaron la referencia de {_fmt_millones(PRESUPUESTO_COMPRAS_MENSUAL)}"
     )
     sub_c3 = (
@@ -1086,15 +1400,61 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
         },
     ]
 
+    q_ok_c1 = int((trimestral['fill_rate_pct'] >= META_FILL_RATE_PCT).sum())
+    a_ok_c1 = int((anual['fill_rate_pct'] >= META_FILL_RATE_PCT).sum())
+    mj_q1, pr_q1 = trimestral.loc[trimestral['fill_rate_pct'].idxmax()], trimestral.loc[trimestral['fill_rate_pct'].idxmin()]
+    mj_a1, pr_a1 = anual.loc[anual['fill_rate_pct'].idxmax()], anual.loc[anual['fill_rate_pct'].idxmin()]
+
+    q_over_c3 = int((trimestral['monto_compra'] > PRESUPUESTO_COMPRAS_MENSUAL * 3).sum())
+    a_over_c3 = int((anual['monto_compra'] > PRESUPUESTO_COMPRAS_MENSUAL * 12).sum())
+    pk_q3, mn_q3 = trimestral.loc[trimestral['monto_compra'].idxmax()], trimestral.loc[trimestral['monto_compra'].idxmin()]
+    pk_a3, mn_a3 = anual.loc[anual['monto_compra'].idxmax()], anual.loc[anual['monto_compra'].idxmin()]
+
+    cats_en_meta = int((margen_cat['margen_estimado_pct'] >= META_MARGEN_PCT).sum())
+
     return _armar_html(
-        titulo="DataRetail 360 · Dashboard KPI de Compras a Proveedores",
-        subtitulo="Seguimiento automático de Fill Rate, Monto de Aprovisionamiento y Margen Estimado desde Capa Gold (pipeline_compras_proveedor).",
+        titulo="DataRetail 360 · Dashboard KPI de Compras a Proveedores (Vista Mensual)",
+        subtitulo=f"Seguimiento mensual de Fill Rate, Monto de Aprovisionamiento y Margen Estimado ({periodo_txt}) desde Capa Gold.",
+        header_vistas=[
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Compras a Proveedores (Vista Mensual)',
+             'subtitulo': f'Seguimiento mensual de Fill Rate, Aprovisionamiento y Margen Estimado ({periodo_txt} · {total_meses} meses) desde Capa Gold.'},
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Compras a Proveedores (Vista Trimestral)',
+             'subtitulo': f'Evolución trimestral de Fill Rate, Aprovisionamiento y Margen Estimado ({periodo_txt} · {len(trimestral)} trimestres) desde Capa Gold.'},
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Compras a Proveedores (Vista Anual)',
+             'subtitulo': f'Comparativa anual de Fill Rate, Aprovisionamiento y Margen Estimado ({periodo_txt}) desde Capa Gold.'},
+        ],
+        header_mixto={
+            'titulo': 'DataRetail 360 · Dashboard KPI de Compras a Proveedores (Vista Combinada)',
+            'subtitulo': f'Los gráficos temporales muestran distintas granularidades en paralelo ({periodo_txt}).',
+        },
         fuente="dataretail360_gold.db → vw_dashboard_compras_proveedor & vw_dashboard_margen_producto",
         actualizado=actualizado,
         tarjetas_html=tarjetas,
         bloques_graficos=[
             {
                 'titulo': titulo_c1, 'subtitulo': sub_c1, 'fig': fig_c1,
+                'es_temporal': True,
+                'vistas': [
+                    {'badge': 'Mensual', 'titulo': titulo_c1, 'subtitulo': sub_c1},
+                    {'badge': 'Trimestral',
+                     'titulo': (
+                         f"El Fill Rate trimestral promedió {fill_global:.1f}%: "
+                         f"{q_ok_c1} de {len(trimestral)} trimestres cumplieron la meta de {META_FILL_RATE_PCT:.0f}%"
+                     ),
+                     'subtitulo': (
+                         f"Mejor trimestre: {mj_q1['trimestre_etiqueta']} ({mj_q1['fill_rate_pct']:.1f}%) "
+                         f"vs menor desempeño en {pr_q1['trimestre_etiqueta']} ({pr_q1['fill_rate_pct']:.1f}%)."
+                     )},
+                    {'badge': 'Anual',
+                     'titulo': (
+                         f"El Fill Rate anual promedió {fill_global:.1f}%: "
+                         f"{a_ok_c1} de {len(anual)} años cumplieron la meta de {META_FILL_RATE_PCT:.0f}%"
+                     ),
+                     'subtitulo': (
+                         f"Mejor año: {mj_a1['anio_txt']} ({mj_a1['fill_rate_pct']:.1f}%) "
+                         f"frente a {pr_a1['anio_txt']} ({pr_a1['fill_rate_pct']:.1f}%)."
+                     )},
+                ],
                 'drill_hint': 'Drill-down temporal (dim_tiempo): haz clic en Mes, Trimestre o Año.',
                 'drill': _drill(
                     det_c,
@@ -1111,6 +1471,28 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
             },
             {
                 'titulo': titulo_c3, 'subtitulo': sub_c3, 'fig': fig_c3,
+                'es_temporal': True,
+                'vistas': [
+                    {'badge': 'Mensual', 'titulo': titulo_c3, 'subtitulo': sub_c3},
+                    {'badge': 'Trimestral',
+                     'titulo': (
+                         f"El aprovisionamiento trimestral acumuló {_fmt_millones(monto_total_c3)} ({periodo_txt}): "
+                         f"{q_over_c3} de {len(trimestral)} trimestres superaron la referencia de {_fmt_millones(PRESUPUESTO_COMPRAS_MENSUAL * 3)}"
+                     ),
+                     'subtitulo': (
+                         f"Mayor desembolso en {pk_q3['trimestre_etiqueta']} ({_fmt_millones(pk_q3['monto_compra'])}) "
+                         f"frente a un mínimo de {_fmt_millones(mn_q3['monto_compra'])} en {mn_q3['trimestre_etiqueta']}."
+                     )},
+                    {'badge': 'Anual',
+                     'titulo': (
+                         f"El aprovisionamiento anual acumuló {_fmt_millones(monto_total_c3)} ({periodo_txt}): "
+                         f"{a_over_c3} de {len(anual)} años superaron la referencia de {_fmt_millones(PRESUPUESTO_COMPRAS_MENSUAL * 12)}"
+                     ),
+                     'subtitulo': (
+                         f"Mayor gasto anual en {pk_a3['anio_txt']} ({_fmt_millones(pk_a3['monto_compra'])}) "
+                         f"vs {mn_a3['anio_txt']} ({_fmt_millones(mn_a3['monto_compra'])})."
+                     )},
+                ],
                 'drill_hint': 'Drill-down temporal (dim_tiempo): haz clic en Mes, Trimestre o Año.',
                 'drill': _drill(
                     det_c,
@@ -1126,6 +1508,19 @@ def construir_dashboard_compras(df_compras, df_margen, actualizado):
             },
             {
                 'titulo': titulo_c4, 'subtitulo': sub_c4, 'fig': fig_c4,
+                'es_temporal': False,
+                'vistas': [
+                    {'badge': 'Por Producto', 'titulo': titulo_c4, 'subtitulo': sub_c4},
+                    {'badge': 'Por Categoría',
+                     'titulo': (
+                         f"{cats_en_meta} de {len(margen_cat)} categorías superan la meta de {META_MARGEN_PCT:.0f}% "
+                         f"de margen estimado (promedio general: {margen_prom:.1f}%)"
+                     ),
+                     'subtitulo': (
+                         f"Lidera {margen_cat.iloc[-1]['categoria']} ({margen_cat.iloc[-1]['margen_estimado_pct']:.1f}%) "
+                         f"y el menor promedio corresponde a {margen_cat.iloc[0]['categoria']} ({margen_cat.iloc[0]['margen_estimado_pct']:.1f}%)."
+                     )},
+                ],
                 'drill_hint': 'Drill-down de producto (dim_producto): haz clic en Producto o Categoría.',
                 'drill': _drill(
                     det_c[det_c['margen_linea_pct'].notna()],
@@ -1160,10 +1555,10 @@ def construir_dashboard_devoluciones(df_dev, df_mensual, actualizado):
 
     # Agregaciones trimestral y anual para botones de drill-down temporal en D1
     trimestral = (
-        df_mensual.groupby(['trimestre', 'trimestre_etiqueta'], as_index=False)
+        df_mensual.groupby(['anio', 'trimestre', 'trimestre_etiqueta'], as_index=False)
         .agg(venta_bruta=('venta_bruta', 'sum'), monto_devuelto=('monto_devuelto', 'sum'),
              devoluciones=('devoluciones', 'sum'))
-        .sort_values('trimestre')
+        .sort_values(['anio', 'trimestre'])
     )
     trimestral['tasa_devolucion_pct'] = (
         100.0 * trimestral['monto_devuelto'] / trimestral['venta_bruta']
@@ -1200,12 +1595,13 @@ def construir_dashboard_devoluciones(df_dev, df_mensual, actualizado):
     colores_d1_m = [COLOR_ALERTA if t > UMBRAL_DEVOLUCION_PCT else COLOR_AZUL for t in df_mensual['tasa_devolucion_pct']]
     colores_d1_q = [COLOR_ALERTA if t > UMBRAL_DEVOLUCION_PCT else COLOR_AZUL for t in trimestral['tasa_devolucion_pct']]
     colores_d1_a = [COLOR_ALERTA if t > UMBRAL_DEVOLUCION_PCT else COLOR_AZUL for t in anual['tasa_devolucion_pct']]
+    mostrar_txt_m_d = total_meses <= 18
     fig_d1 = go.Figure()
     fig_d1.add_trace(go.Bar(
         x=df_mensual['mes_etiqueta'],
         y=df_mensual['tasa_devolucion_pct'],
         marker_color=colores_d1_m,
-        text=[f"{t:.1f}%" for t in df_mensual['tasa_devolucion_pct']],
+        text=[f"{t:.1f}%" for t in df_mensual['tasa_devolucion_pct']] if mostrar_txt_m_d else None,
         textposition='outside',
         customdata=df_mensual[['monto_devuelto', 'venta_bruta', 'devoluciones']].values,
         hovertemplate=(
@@ -1250,15 +1646,16 @@ def construir_dashboard_devoluciones(df_dev, df_mensual, actualizado):
         line_color=COLOR_META,
         annotation_text=f"Umbral máximo: {UMBRAL_DEVOLUCION_PCT:.0f}%",
         annotation_position="top right",
+        annotation_bgcolor="rgba(255,255,255,0.85)",
     )
     fig_d1.update_layout(
-        height=400,
-        margin=dict(l=20, r=20, t=55, b=20),
+        height=440,
+        margin=dict(l=20, r=20, t=55, b=95),
         plot_bgcolor='#FFFFFF',
         updatemenus=_menu_drilldown_tiempo(),
         yaxis=dict(title='Monto devuelto / venta bruta (%)', ticksuffix='%', gridcolor='#E2E8F0',
                    range=[0, max(df_mensual['tasa_devolucion_pct'].max() * 1.25, UMBRAL_DEVOLUCION_PCT * 1.4)]),
-        xaxis=dict(title='Mes de la venta original'),
+        xaxis=dict(title='Mes de la venta original', type='category', tickangle=-45, automargin=True),
         showlegend=False,
     )
 
@@ -1384,15 +1781,55 @@ def construir_dashboard_devoluciones(df_dev, df_mensual, actualizado):
         },
     ]
 
+    periodo_txt = _rango_anios_txt(anual['anio'])
+    q_al_d1 = int((trimestral['tasa_devolucion_pct'] > UMBRAL_DEVOLUCION_PCT).sum())
+    a_al_d1 = int((anual['tasa_devolucion_pct'] > UMBRAL_DEVOLUCION_PCT).sum())
+    pk_qd1, mn_qd1 = trimestral.loc[trimestral['tasa_devolucion_pct'].idxmax()], trimestral.loc[trimestral['tasa_devolucion_pct'].idxmin()]
+    pk_ad1, mn_ad1 = anual.loc[anual['tasa_devolucion_pct'].idxmax()], anual.loc[anual['tasa_devolucion_pct'].idxmin()]
+
     return _armar_html(
-        titulo="DataRetail 360 · Dashboard KPI de Devoluciones",
-        subtitulo="Seguimiento automático de la Tasa de Devolución y su concentración por categoría desde Capa Gold (pipeline_devoluciones).",
+        titulo="DataRetail 360 · Dashboard KPI de Devoluciones (Vista Mensual)",
+        subtitulo=f"Seguimiento mensual de la Tasa de Devolución y su concentración por categoría ({periodo_txt}) desde Capa Gold.",
+        header_vistas=[
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Devoluciones (Vista Mensual)',
+             'subtitulo': f'Evolución mensual de la Tasa de Devolución Monetaria y concentración por categoría ({periodo_txt} · {total_meses} meses).'},
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Devoluciones (Vista Trimestral)',
+             'subtitulo': f'Evolución trimestral de la Tasa de Devolución Monetaria y concentración por categoría ({periodo_txt} · {len(trimestral)} trimestres).'},
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Devoluciones (Vista Anual)',
+             'subtitulo': f'Comparativa anual de la Tasa de Devolución Monetaria y concentración por categoría ({periodo_txt}).'},
+        ],
+        header_mixto={
+            'titulo': 'DataRetail 360 · Dashboard KPI de Devoluciones',
+            'subtitulo': f'Seguimiento de devoluciones ({periodo_txt}).',
+        },
         fuente="dataretail360_gold.db → vw_dashboard_devoluciones & vw_dashboard_devoluciones_mensual",
         actualizado=actualizado,
         tarjetas_html=tarjetas,
         bloques_graficos=[
             {
                 'titulo': titulo_d1, 'subtitulo': sub_d1, 'fig': fig_d1,
+                'es_temporal': True,
+                'vistas': [
+                    {'badge': 'Mensual', 'titulo': titulo_d1, 'subtitulo': sub_d1},
+                    {'badge': 'Trimestral',
+                     'titulo': (
+                         f"Devoluciones trimestrales: {_fmt_millones(monto_dev_tot)} ({tasa_global:.1f}% global) · "
+                         f"{q_al_d1} de {len(trimestral)} trimestres sobre {UMBRAL_DEVOLUCION_PCT:.0f}%"
+                     ),
+                     'subtitulo': (
+                         f"Peak trimestral en {pk_qd1['trimestre_etiqueta']} ({pk_qd1['tasa_devolucion_pct']:.1f}%) "
+                         f"y menor tasa en {mn_qd1['trimestre_etiqueta']} ({mn_qd1['tasa_devolucion_pct']:.1f}%)."
+                     )},
+                    {'badge': 'Anual',
+                     'titulo': (
+                         f"Devoluciones anuales: {_fmt_millones(monto_dev_tot)} ({tasa_global:.1f}% global) · "
+                         f"{a_al_d1} de {len(anual)} año(s) sobre {UMBRAL_DEVOLUCION_PCT:.0f}%"
+                     ),
+                     'subtitulo': (
+                         f"Mayor tasa anual en {pk_ad1['anio_txt']} ({pk_ad1['tasa_devolucion_pct']:.2f}%) "
+                         f"y mejor año en {mn_ad1['anio_txt']} ({mn_ad1['tasa_devolucion_pct']:.2f}%)."
+                     )},
+                ],
                 'drill_hint': 'Drill-down temporal (dim_tiempo): haz clic en Mes, Trimestre o Año.',
                 'drill': _drill(
                     det_d,
@@ -1603,10 +2040,10 @@ def construir_dashboard_inventario(df_inv, df_mensual, df_cobertura, actualizado
 
     # Agregaciones trimestral y anual de tasa de riesgo (tasa sobre cortes, nunca suma de stock)
     trimestral = (
-        df_mensual.groupby(['trimestre', 'trimestre_etiqueta'], as_index=False)
+        df_mensual.groupby(['anio', 'trimestre', 'trimestre_etiqueta'], as_index=False)
         .agg(en_riesgo=('en_riesgo', 'sum'), total_registros=('total_registros', 'sum'),
              en_quiebre=('en_quiebre', 'sum'))
-        .sort_values('trimestre')
+        .sort_values(['anio', 'trimestre'])
     )
     trimestral['tasa_riesgo_pct'] = (100.0 * trimestral['en_riesgo'] / trimestral['total_registros']).round(1)
 
@@ -1623,15 +2060,16 @@ def construir_dashboard_inventario(df_inv, df_mensual, df_cobertura, actualizado
     colores_i1_m = [COLOR_ALERTA if t > UMBRAL_RIESGO_STOCK_PCT else COLOR_AZUL for t in df_mensual['tasa_riesgo_pct']]
     colores_i1_q = [COLOR_ALERTA if t > UMBRAL_RIESGO_STOCK_PCT else COLOR_AZUL for t in trimestral['tasa_riesgo_pct']]
     colores_i1_a = [COLOR_ALERTA if t > UMBRAL_RIESGO_STOCK_PCT else COLOR_AZUL for t in anual['tasa_riesgo_pct']]
+    mostrar_txt_m_i = total_meses <= 18
     fig_i1 = go.Figure()
     fig_i1.add_trace(go.Scatter(
         x=df_mensual['mes_etiqueta'],
         y=df_mensual['tasa_riesgo_pct'],
-        mode='lines+markers+text',
-        text=[f"{t:.1f}%" for t in df_mensual['tasa_riesgo_pct']],
+        mode='lines+markers+text' if mostrar_txt_m_i else 'lines+markers',
+        text=[f"{t:.1f}%" for t in df_mensual['tasa_riesgo_pct']] if mostrar_txt_m_i else None,
         textposition='top center',
-        line=dict(color=COLOR_AZUL, width=3),
-        marker=dict(size=10, color=colores_i1_m, line=dict(color='#FFFFFF', width=1.5)),
+        line=dict(color=COLOR_AZUL, width=2.5),
+        marker=dict(size=8 if not mostrar_txt_m_i else 10, color=colores_i1_m, line=dict(color='#FFFFFF', width=1.2)),
         customdata=df_mensual[['en_riesgo', 'en_quiebre', 'unidades_a_reponer_corte']].values,
         hovertemplate=(
             '%{x}<br>Riesgo/Quiebre: %{y:.1f}%<br>'
@@ -1664,15 +2102,16 @@ def construir_dashboard_inventario(df_inv, df_mensual, df_cobertura, actualizado
         line_color=COLOR_META,
         annotation_text=f"Umbral máximo: {UMBRAL_RIESGO_STOCK_PCT:.0f}%",
         annotation_position="top right",
+        annotation_bgcolor="rgba(255,255,255,0.85)",
     )
     fig_i1.update_layout(
-        height=400,
-        margin=dict(l=20, r=20, t=55, b=20),
+        height=440,
+        margin=dict(l=20, r=20, t=55, b=95),
         plot_bgcolor='#FFFFFF',
         updatemenus=_menu_drilldown_tiempo(),
         yaxis=dict(title='SKU-bodega en riesgo / quiebre (%)', ticksuffix='%', gridcolor='#E2E8F0',
                    range=[0, max(df_mensual['tasa_riesgo_pct'].max() * 1.25, UMBRAL_RIESGO_STOCK_PCT * 1.4)]),
-        xaxis=dict(title='Mes del corte'),
+        xaxis=dict(title='Mes del corte', type='category', tickangle=-45, automargin=True),
         showlegend=False,
     )
 
@@ -1959,15 +2398,58 @@ def construir_dashboard_inventario(df_inv, df_mensual, df_cobertura, actualizado
         },
     ]
 
+    periodo_txt = _rango_anios_txt(anual['anio'])
+    q_al_i1 = int((trimestral['tasa_riesgo_pct'] > UMBRAL_RIESGO_STOCK_PCT).sum())
+    a_al_i1 = int((anual['tasa_riesgo_pct'] > UMBRAL_RIESGO_STOCK_PCT).sum())
+    pk_qi1, mn_qi1 = trimestral.loc[trimestral['tasa_riesgo_pct'].idxmax()], trimestral.loc[trimestral['tasa_riesgo_pct'].idxmin()]
+    pk_ai1, mn_ai1 = anual.loc[anual['tasa_riesgo_pct'].idxmax()], anual.loc[anual['tasa_riesgo_pct'].idxmin()]
+    lider_cat_inv = por_cat.iloc[-1]
+    cats_quiebre = int((cob_cat['dias_cobertura'] < MIN_DIAS_COBERTURA).sum())
+    cats_lentos = int((cob_cat['dias_cobertura'] > MAX_DIAS_COBERTURA).sum())
+
     return _armar_html(
-        titulo="DataRetail 360 · Dashboard KPI de Inventario por Bodega",
-        subtitulo="Monitoreo de existencias (Snapshot Periódico semi-aditivo), alertas de reabastecimiento y rotación desde Capa Gold (pipeline_inventario).",
+        titulo="DataRetail 360 · Dashboard KPI de Inventario por Bodega (Vista Mensual)",
+        subtitulo=f"Monitoreo mensual de existencias (Snapshot Periódico semi-aditivo · {periodo_txt}), alertas de reabastecimiento y rotación.",
+        header_vistas=[
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Inventario por Bodega (Vista Mensual)',
+             'subtitulo': f'Evolución mensual de riesgo de quiebre (Snapshot Periódico semi-aditivo · {periodo_txt} · {total_meses} cortes).'},
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Inventario por Bodega (Vista Trimestral)',
+             'subtitulo': f'Resumen trimestral de riesgo de quiebre y plan de reabastecimiento ({periodo_txt} · {len(trimestral)} trimestres).'},
+            {'titulo': 'DataRetail 360 · Dashboard KPI de Inventario por Bodega (Vista Anual)',
+             'subtitulo': f'Comparativa anual de riesgo de quiebre, reabastecimiento y rotación ({periodo_txt}).'},
+        ],
+        header_mixto={
+            'titulo': 'DataRetail 360 · Dashboard KPI de Inventario por Bodega',
+            'subtitulo': f'Monitoreo de inventario semi-aditivo ({periodo_txt}).',
+        },
         fuente="dataretail360_gold.db → vw_dashboard_inventario, vw_dashboard_inventario_mensual & vw_dashboard_cobertura_producto",
         actualizado=actualizado,
         tarjetas_html=tarjetas,
         bloques_graficos=[
             {
                 'titulo': titulo_i1, 'subtitulo': sub_i1, 'fig': fig_i1,
+                'es_temporal': True,
+                'vistas': [
+                    {'badge': 'Mensual', 'titulo': titulo_i1, 'subtitulo': sub_i1},
+                    {'badge': 'Trimestral',
+                     'titulo': (
+                         f"Riesgo trimestral de stock: {q_al_i1} de {len(trimestral)} trimestres "
+                         f"superaron el umbral de {UMBRAL_RIESGO_STOCK_PCT:.0f}%"
+                     ),
+                     'subtitulo': (
+                         f"Mayor tensión en {pk_qi1['trimestre_etiqueta']} ({pk_qi1['tasa_riesgo_pct']:.1f}%) "
+                         f"y menor riesgo en {mn_qi1['trimestre_etiqueta']} ({mn_qi1['tasa_riesgo_pct']:.1f}%)."
+                     )},
+                    {'badge': 'Anual',
+                     'titulo': (
+                         f"Riesgo anual de stock: {a_al_i1} de {len(anual)} años "
+                         f"superaron el umbral de {UMBRAL_RIESGO_STOCK_PCT:.0f}%"
+                     ),
+                     'subtitulo': (
+                         f"Evolución anual: mayor riesgo en {pk_ai1['anio_txt']} ({pk_ai1['tasa_riesgo_pct']:.1f}%) "
+                         f"y mejor control en {mn_ai1['anio_txt']} ({mn_ai1['tasa_riesgo_pct']:.1f}%)."
+                     )},
+                ],
                 'drill_hint': 'Drill-down temporal (dim_tiempo): haz clic en Mes, Trimestre o Año.',
                 'drill': _drill(
                     det_i,
@@ -1985,6 +2467,19 @@ def construir_dashboard_inventario(df_inv, df_mensual, df_cobertura, actualizado
             },
             {
                 'titulo': titulo_i2, 'subtitulo': sub_i2, 'fig': fig_i2,
+                'es_temporal': False,
+                'vistas': [
+                    {'badge': 'Por Bodega', 'titulo': titulo_i2, 'subtitulo': sub_i2},
+                    {'badge': 'Por Categoría',
+                     'titulo': (
+                         f"Plan de reabastecimiento por categoría: {unidades_reponer_act} unidades en {ultimo_corte_txt}, "
+                         f"concentradas en {lider_cat_inv['categoria']}"
+                     ),
+                     'subtitulo': (
+                         f"Hecho semi-aditivo: {lider_cat_inv['categoria']} concentra {int(lider_cat_inv['unidades_a_reponer'])} "
+                         f"unidades a reponer ({int(lider_cat_inv['en_riesgo'])} alertas SKU-bodega) en el corte vigente."
+                     )},
+                ],
                 'drill_hint': 'Drill-down de ubicación (dim_bodega / dim_producto): haz clic en Bodega o Categoría.',
                 'drill': _drill(
                     det_i_act,
@@ -1996,6 +2491,19 @@ def construir_dashboard_inventario(df_inv, df_mensual, df_cobertura, actualizado
             },
             {
                 'titulo': titulo_i3, 'subtitulo': sub_i3, 'fig': fig_i3,
+                'es_temporal': False,
+                'vistas': [
+                    {'badge': 'Por Producto', 'titulo': titulo_i3, 'subtitulo': sub_i3},
+                    {'badge': 'Por Categoría',
+                     'titulo': (
+                         f"Cruce Ventas + Inventario por categoría: {cats_quiebre} en riesgo (< {MIN_DIAS_COBERTURA:.0f}d) "
+                         f"y {cats_lentos} de baja rotación (> {MAX_DIAS_COBERTURA:.0f}d)"
+                     ),
+                     'subtitulo': (
+                         f"Menor cobertura promedio: {cob_cat.iloc[0]['categoria']} ({cob_cat.iloc[0]['dias_cobertura']:.0f} días); "
+                         f"mayor cobertura: {cob_cat.iloc[-1]['categoria']} ({cob_cat.iloc[-1]['dias_cobertura']:.0f} días)."
+                     )},
+                ],
                 'drill_hint': 'Drill-down de producto (dim_producto): haz clic en Producto o Categoría.',
                 'drill': _drill(
                     det_i_act,

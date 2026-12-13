@@ -145,12 +145,12 @@ class TestPruebaEnBlancoExtremoAExtremo(unittest.TestCase):
         self.assertEqual(self.contar('dim_cliente'), 250)
         self.assertEqual(self.contar('dim_producto'), 13)
         self.assertEqual(self.contar('dim_sucursal'), 6)
-        self.assertEqual(self.contar('fact_ventas'), 1000)
-        self.assertEqual(self.contar('fact_devoluciones'), 40)
+        self.assertEqual(self.contar('fact_ventas'), 2900)
+        self.assertEqual(self.contar('fact_devoluciones'), 121)
 
     def test_monto_devuelto_total(self):
         total = self.con.execute("SELECT SUM(monto_devuelto) FROM fact_devoluciones").fetchone()[0]
-        self.assertEqual(total, 7968000)
+        self.assertEqual(total, 23914000)
 
     def test_fechas_silver_coinciden_con_origen(self):
         bronze = self.leer_csv('capa_bronze', 'ventas_comercial.csv')['fecha_venta']

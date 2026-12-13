@@ -177,11 +177,11 @@ CONSULTAS_NLQ = [
 CASOS_ALUCINACION = [
     {
         'id': 'alucinacion_semi_aditividad',
-        'titulo': '1. Violación de semi-aditividad en Inventario (stock inflado ~12×)',
+        'titulo': '1. Violación de semi-aditividad en Inventario (stock inflado ~36×)',
         'pregunta': '¿Cuál es el stock total disponible y el valor del inventario de la empresa?',
         'causa_alucinacion': (
             "Sin advertirle que `fact_inventario` es un Snapshot Periódico, una IA suele hacer `SUM(stock_disponible)` "
-            "sobre toda la tabla, sumando enero + febrero + ... + diciembre como si fueran existencias acumulativas."
+            "sobre toda la tabla, sumando todos los cortes mensuales históricos (2023–2025) como si fueran existencias acumulativas."
         ),
         'sql_erroneo': (
             "SELECT SUM(stock_disponible) AS stock_total,\n"

@@ -83,19 +83,22 @@ def render_tab_ventas(df_ventas):
         return
 
     # --- Filtros (Slicers) ---
-    f1, f2, f3, f4 = st.columns(4)
+    f0, f1, f2, f3, f4 = st.columns(5)
+    anios = sorted(df_ventas['anio'].dropna().astype(int).unique().tolist())
     trimestres = sorted(df_ventas['trimestre_etiqueta'].dropna().unique().tolist())
     canales = sorted(df_ventas['canal_venta'].dropna().unique().tolist())
     sucursales = sorted(df_ventas['nombre_sucursal'].dropna().unique().tolist())
     categorias = sorted(df_ventas['categoria'].dropna().unique().tolist())
 
+    sel_anio = f0.multiselect("Año", anios, default=anios, key="v_anio")
     sel_trim = f1.multiselect("Trimestre", trimestres, default=trimestres, key="v_trim")
     sel_canal = f2.multiselect("Canal de venta", canales, default=canales, key="v_canal")
     sel_suc = f3.multiselect("Sucursal", sucursales, default=sucursales, key="v_suc")
     sel_cat = f4.multiselect("Categoría", categorias, default=categorias, key="v_cat")
 
     df = df_ventas[
-        df_ventas['trimestre_etiqueta'].isin(sel_trim)
+        df_ventas['anio'].isin(sel_anio)
+        & df_ventas['trimestre_etiqueta'].isin(sel_trim)
         & df_ventas['canal_venta'].isin(sel_canal)
         & df_ventas['nombre_sucursal'].isin(sel_suc)
         & df_ventas['categoria'].isin(sel_cat)
@@ -144,17 +147,20 @@ def render_tab_ventas(df_ventas):
             key="v_drill",
         )
         if nivel == "Mes":
-            col_x, ord_col = 'mes_etiqueta', 'mes'
+            col_x, ord_cols = 'mes_etiqueta', ['anio', 'mes']
         elif nivel == "Trimestre":
-            col_x, ord_col = 'trimestre_etiqueta', 'trimestre'
+            col_x, ord_cols = 'trimestre_etiqueta', ['anio', 'trimestre']
         else:
-            col_x, ord_col = 'anio', 'anio'
+            col_x, ord_cols = 'anio', ['anio']
 
+        grp_cols = list(dict.fromkeys(ord_cols + [col_x]))
         serie = (
-            df.groupby([ord_col, col_x], as_index=False)['venta_neta']
+            df.groupby(grp_cols, as_index=False)['venta_neta']
             .sum()
-            .sort_values(ord_col)
+            .sort_values(ord_cols)
         )
+        if nivel == "Año":
+            serie[col_x] = serie[col_x].astype(int).astype(str)
         peak = serie.loc[serie['venta_neta'].idxmax()]
         titulo_tendencia = f"El peak de venta neta fue {fmt_clp(peak['venta_neta'])} en {peak[col_x]}"
 
@@ -268,13 +274,15 @@ def render_tab_compras(df_compras, df_margen):
         return
 
     # --- Filtros (Slicers) ---
-    f1, f2, f3, f4, f5 = st.columns(5)
+    f0, f1, f2, f3, f4, f5 = st.columns(6)
+    anios = sorted(df_compras['anio_pedido'].dropna().astype(int).unique().tolist())
     trimestres = sorted(df_compras['trimestre_etiqueta'].dropna().unique().tolist())
     regiones = sorted(df_compras['region_proveedor'].dropna().unique().tolist())
     bodegas = sorted(df_compras['nombre_bodega'].dropna().unique().tolist())
     estados = sorted(df_compras['estado_orden'].dropna().unique().tolist())
     categorias = sorted(df_compras['categoria'].dropna().unique().tolist())
 
+    sel_anio = f0.multiselect("Año pedido", anios, default=anios, key="c_anio")
     sel_trim = f1.multiselect("Trimestre pedido", trimestres, default=trimestres, key="c_trim")
     sel_reg = f2.multiselect("Región proveedor", regiones, default=regiones, key="c_reg")
     sel_bod = f3.multiselect("Bodega (SCD1)", bodegas, default=bodegas, key="c_bod")
@@ -282,7 +290,8 @@ def render_tab_compras(df_compras, df_margen):
     sel_cat = f5.multiselect("Categoría", categorias, default=categorias, key="c_cat")
 
     df = df_compras[
-        df_compras['trimestre_etiqueta'].isin(sel_trim)
+        df_compras['anio_pedido'].isin(sel_anio)
+        & df_compras['trimestre_etiqueta'].isin(sel_trim)
         & df_compras['region_proveedor'].isin(sel_reg)
         & df_compras['nombre_bodega'].isin(sel_bod)
         & df_compras['estado_orden'].isin(sel_est)
@@ -338,17 +347,20 @@ def render_tab_compras(df_compras, df_margen):
             key="c_drill",
         )
         if nivel == "Mes":
-            col_x, ord_col = 'mes_etiqueta', 'mes_pedido'
+            col_x, ord_cols = 'mes_etiqueta', ['anio_pedido', 'mes_pedido']
         elif nivel == "Trimestre":
-            col_x, ord_col = 'trimestre_etiqueta', 'trimestre_pedido'
+            col_x, ord_cols = 'trimestre_etiqueta', ['anio_pedido', 'trimestre_pedido']
         else:
-            col_x, ord_col = 'anio_pedido', 'anio_pedido'
+            col_x, ord_cols = 'anio_pedido', ['anio_pedido']
 
+        grp_cols = list(dict.fromkeys(ord_cols + [col_x]))
         serie = (
-            df.groupby([ord_col, col_x], as_index=False)['monto_total_compra']
+            df.groupby(grp_cols, as_index=False)['monto_total_compra']
             .sum()
-            .sort_values(ord_col)
+            .sort_values(ord_cols)
         )
+        if nivel == "Año":
+            serie[col_x] = serie[col_x].astype(int).astype(str)
         peak = serie.loc[serie['monto_total_compra'].idxmax()]
         fig_tend = px.line(
             serie,
@@ -467,19 +479,22 @@ def render_tab_devoluciones(df_dev, df_dev_mensual):
         st.warning("No hay registros en `vw_dashboard_devoluciones`. Ejecute primero `python -m pipeline_devoluciones`.")
         return
 
-    f1, f2, f3, f4 = st.columns(4)
+    f0, f1, f2, f3, f4 = st.columns(5)
+    anios = sorted(df_dev['anio'].dropna().astype(int).unique().tolist())
     trimestres = sorted(df_dev['trimestre_etiqueta'].dropna().unique().tolist())
     canales = sorted(df_dev['canal_venta'].dropna().unique().tolist())
     sucursales = sorted(df_dev['nombre_sucursal'].dropna().unique().tolist())
     categorias = sorted(df_dev['categoria'].dropna().unique().tolist())
 
+    sel_anio = f0.multiselect("Año", anios, default=anios, key="d_anio")
     sel_trim = f1.multiselect("Trimestre", trimestres, default=trimestres, key="d_trim")
     sel_canal = f2.multiselect("Canal de venta", canales, default=canales, key="d_canal")
     sel_suc = f3.multiselect("Sucursal", sucursales, default=sucursales, key="d_suc")
     sel_cat = f4.multiselect("Categoría (SCD1)", categorias, default=categorias, key="d_cat")
 
     df = df_dev[
-        df_dev['trimestre_etiqueta'].isin(sel_trim)
+        df_dev['anio'].isin(sel_anio)
+        & df_dev['trimestre_etiqueta'].isin(sel_trim)
         & df_dev['canal_venta'].isin(sel_canal)
         & df_dev['nombre_sucursal'].isin(sel_suc)
         & df_dev['categoria'].isin(sel_cat)
@@ -515,7 +530,7 @@ def render_tab_devoluciones(df_dev, df_dev_mensual):
     with c_izq:
         nivel = st.radio(
             "Nivel temporal (`dim_tiempo`):",
-            ["Mes", "Trimestre"],
+            ["Mes", "Trimestre", "Año"],
             horizontal=True,
             key="d_drill",
         )
@@ -528,11 +543,11 @@ def render_tab_devoluciones(df_dev, df_dev_mensual):
                 labels={'mes_etiqueta': 'Mes', 'tasa_devolucion_pct': 'Tasa (%)'},
                 color_discrete_sequence=[PALETA[0]],
             )
-        else:
+        elif nivel == "Trimestre":
             q_df = (
-                df_dev_mensual.groupby(['trimestre', 'trimestre_etiqueta'], as_index=False)
+                df_dev_mensual.groupby(['anio', 'trimestre', 'trimestre_etiqueta'], as_index=False)
                 .agg(monto_devuelto=('monto_devuelto', 'sum'), venta_bruta=('venta_bruta', 'sum'))
-                .sort_values('trimestre')
+                .sort_values(['anio', 'trimestre'])
             )
             q_df['tasa_devolucion_pct'] = (100.0 * q_df['monto_devuelto'] / q_df['venta_bruta']).round(2)
             fig_m = px.bar(
@@ -541,6 +556,22 @@ def render_tab_devoluciones(df_dev, df_dev_mensual):
                 y='tasa_devolucion_pct',
                 title=f"Tasa trimestral de devolución monetaria (umbral {UMBRAL_DEVOLUCION_PCT:.0f}%)",
                 labels={'trimestre_etiqueta': 'Trimestre', 'tasa_devolucion_pct': 'Tasa (%)'},
+                color_discrete_sequence=[PALETA[0]],
+            )
+        else:
+            a_df = (
+                df_dev_mensual.groupby('anio', as_index=False)
+                .agg(monto_devuelto=('monto_devuelto', 'sum'), venta_bruta=('venta_bruta', 'sum'))
+                .sort_values('anio')
+            )
+            a_df['anio_txt'] = a_df['anio'].astype(int).astype(str)
+            a_df['tasa_devolucion_pct'] = (100.0 * a_df['monto_devuelto'] / a_df['venta_bruta']).round(2)
+            fig_m = px.bar(
+                a_df,
+                x='anio_txt',
+                y='tasa_devolucion_pct',
+                title=f"Tasa anual de devolución monetaria (umbral {UMBRAL_DEVOLUCION_PCT:.0f}%)",
+                labels={'anio_txt': 'Año', 'tasa_devolucion_pct': 'Tasa (%)'},
                 color_discrete_sequence=[PALETA[0]],
             )
         fig_m.add_hline(y=UMBRAL_DEVOLUCION_PCT, line_dash='dash', line_color='#1F2937')

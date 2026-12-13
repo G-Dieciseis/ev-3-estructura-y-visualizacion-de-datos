@@ -11,8 +11,21 @@ MESES_ES = {
 }
 
 
-def _etiqueta_mes(m):
-    return f"{int(m):02d} - {MESES_ES.get(int(m), str(m))}" if pd.notna(m) else 'Sin Fecha'
+def _etiqueta_mes(m, anio=None):
+    if pd.isna(m):
+        return 'Sin Fecha'
+    mes_i = int(m)
+    nom = MESES_ES.get(mes_i, str(mes_i))
+    if anio is not None and pd.notna(anio):
+        return f"{int(anio)}-{mes_i:02d} {nom}"
+    return f"{mes_i:02d} - {nom}"
+
+
+def _serie_mes_etiqueta(df, col_anio, col_mes):
+    return [
+        _etiqueta_mes(m, a)
+        for a, m in zip(df[col_anio], df[col_mes])
+    ]
 
 
 def cargar_datos_dashboard(db_path=DB_PATH):
@@ -24,13 +37,13 @@ def cargar_datos_dashboard(db_path=DB_PATH):
         df_compras = pd.read_sql("SELECT * FROM vw_dashboard_compras_proveedor", con)
         df_margen = pd.read_sql("SELECT * FROM vw_dashboard_margen_producto", con)
 
-    # Etiquetas de mes ordenables en español para gráficos
+    # Etiquetas de mes ordenables (AAAA-MM Mes) en español para series multi-año
     if not df_ventas.empty:
-        df_ventas['mes_etiqueta'] = df_ventas['mes'].map(_etiqueta_mes)
+        df_ventas['mes_etiqueta'] = _serie_mes_etiqueta(df_ventas, 'anio', 'mes')
         df_ventas['es_anulacion_o_devolucion'] = df_ventas['es_anulacion_o_devolucion'].astype(bool)
 
     if not df_compras.empty:
-        df_compras['mes_etiqueta'] = df_compras['mes_pedido'].map(_etiqueta_mes)
+        df_compras['mes_etiqueta'] = _serie_mes_etiqueta(df_compras, 'anio_pedido', 'mes_pedido')
         df_compras['es_orden_cancelada'] = df_compras['es_orden_cancelada'].astype(bool)
 
     return df_ventas, df_compras, df_margen
@@ -46,8 +59,8 @@ def cargar_datos_devoluciones(db_path=DB_PATH):
             "SELECT * FROM vw_dashboard_devoluciones_mensual ORDER BY anio, mes", con,
         )
 
-    df_dev['mes_etiqueta'] = df_dev['mes'].map(_etiqueta_mes)
-    df_mensual['mes_etiqueta'] = df_mensual['mes'].map(_etiqueta_mes)
+    df_dev['mes_etiqueta'] = _serie_mes_etiqueta(df_dev, 'anio', 'mes')
+    df_mensual['mes_etiqueta'] = _serie_mes_etiqueta(df_mensual, 'anio', 'mes')
     return df_dev, df_mensual
 
 
@@ -120,7 +133,7 @@ def cargar_datos_inventario(db_path=DB_PATH):
         )
 
     if not df_inv.empty:
-        df_inv['mes_etiqueta'] = df_inv['mes'].map(_etiqueta_mes)
+        df_inv['mes_etiqueta'] = _serie_mes_etiqueta(df_inv, 'anio', 'mes')
     if not df_mensual.empty:
-        df_mensual['mes_etiqueta'] = df_mensual['mes'].map(_etiqueta_mes)
+        df_mensual['mes_etiqueta'] = _serie_mes_etiqueta(df_mensual, 'anio', 'mes')
     return df_inv, df_mensual, df_cobertura

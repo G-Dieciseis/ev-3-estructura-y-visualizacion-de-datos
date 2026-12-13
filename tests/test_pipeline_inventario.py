@@ -113,8 +113,8 @@ class TestInventarioExtremoAExtremo(unittest.TestCase):
             ).fetchone()[0]
             cols = {r[1] for r in con.execute("PRAGMA table_info(fact_inventario)").fetchall()}
 
-        # 12 meses x 5 bodegas x 13 productos = 780 snapshots únicos
-        self.assertEqual(n_fact, 780)
+        # 36 meses (2023-2025) x 5 bodegas x 13 productos = 2.340 snapshots únicos
+        self.assertEqual(n_fact, 2340)
         self.assertEqual(n_est, 4)
         self.assertEqual(dups, 0)
         self.assertEqual(huerfanos, 0)
@@ -125,7 +125,7 @@ class TestInventarioExtremoAExtremo(unittest.TestCase):
         with sqlite3.connect(self.db) as con:
             n_fact = con.execute("SELECT COUNT(*) FROM fact_inventario").fetchone()[0]
             n_est = con.execute("SELECT COUNT(*) FROM dim_estado_stock").fetchone()[0]
-        self.assertEqual(n_fact, 780)
+        self.assertEqual(n_fact, 2340)
         self.assertEqual(n_est, 4)
 
     def test_consultas_sql_de_inventario(self):
@@ -137,7 +137,7 @@ class TestInventarioExtremoAExtremo(unittest.TestCase):
             resultados = [con.execute(s).fetchall() for s in sentencias]
         self.assertEqual(len(resultados), 4)
         self.assertEqual(len(resultados[0]), 5)             # 5 bodegas en el último corte
-        self.assertEqual(len(resultados[1]), 12)            # 12 cortes mensuales
+        self.assertEqual(len(resultados[1]), 36)            # 36 cortes mensuales (2023-2025)
         self.assertEqual(resultados[2], [])                 # 0 duplicados de grano
         self.assertEqual(resultados[3], [(0, 0, 0, 0, 0)])  # 0 huérfanos en las 5 FKs
 

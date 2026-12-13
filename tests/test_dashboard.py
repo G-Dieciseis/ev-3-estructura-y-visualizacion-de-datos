@@ -49,9 +49,11 @@ class TestDashboardConexionGold(unittest.TestCase):
     def test_cargar_datos_dashboard_cuadra_con_tablas_hechos(self):
         df_ventas, df_compras, df_margen = cargar_datos_dashboard(db_path=self.db)
 
-        self.assertEqual(len(df_ventas), 1000)
-        self.assertEqual(len(df_compras), 300)
+        self.assertEqual(len(df_ventas), 2900)
+        self.assertEqual(len(df_compras), 900)
         self.assertEqual(len(df_margen), 13)
+        self.assertEqual(set(df_ventas['anio'].astype(int).unique()), {2023, 2024, 2025})
+        self.assertEqual(set(df_compras['anio_pedido'].astype(int).unique()), {2023, 2024, 2025})
 
         # Cuadratura exacta contra tablas base
         with sqlite3.connect(self.db) as con:
@@ -93,7 +95,9 @@ class TestDashboardConexionGold(unittest.TestCase):
         with sqlite3.connect(self.db) as con:
             monto_d = con.execute("SELECT SUM(monto_devuelto) FROM fact_devoluciones").fetchone()[0]
             monto_v = con.execute("SELECT SUM(monto_total) FROM fact_ventas").fetchone()[0]
-        self.assertEqual(len(df_dev), 40)
+        self.assertEqual(len(df_dev), 121)
+        self.assertEqual(set(df_dev['anio'].astype(int).unique()), {2023, 2024, 2025})
+        self.assertEqual(len(df_mensual), 36)
         self.assertEqual(df_dev['monto_devuelto'].sum(), monto_d)
         self.assertEqual(df_mensual['monto_devuelto'].sum(), monto_d)
         self.assertEqual(df_mensual['venta_bruta'].sum(), monto_v)
@@ -124,12 +128,16 @@ class TestDashboardConexionGold(unittest.TestCase):
         self.assertIn('semi-aditivo', html_i)
         self.assertIn('Ficha de KPIs', html_i)
         # Drill down embebido en los 5 dashboards (config + datos de detalle + motor JS)
-        for ruta in rutas_dashboards(salida):
+        for idx, ruta in enumerate(rutas_dashboards(salida)):
             with open(ruta, encoding='utf-8') as f:
                 contenido = f.read()
             self.assertIn("id='drill-config'", contenido)
             self.assertIn("id='drill-0-datos'", contenido)
             self.assertIn('Drill down: toca una barra', contenido)
+            if idx != 3:  # Los 4 dashboards de negocio incluyen títulos dinámicos por vista
+                self.assertIn("id='titulos-dinamicos-config'", contenido)
+                self.assertIn('Vista Trimestral', contenido)
+                self.assertIn('Vista Anual', contenido)
 
     def test_inventario_cuadra_con_fact_y_semi_aditividad(self):
         df_inv, df_inv_m, df_cob = cargar_datos_inventario(db_path=self.db)
@@ -140,7 +148,8 @@ class TestDashboardConexionGold(unittest.TestCase):
                 "WHERE sk_tiempo = (SELECT MAX(sk_tiempo) FROM fact_inventario)"
             ).fetchone()[0]
         self.assertEqual(len(df_inv), n_fact)
-        self.assertEqual(len(df_inv_m), 12)
+        self.assertEqual(len(df_inv_m), 36)
+        self.assertEqual(set(df_inv_m['anio'].astype(int).unique()), {2023, 2024, 2025})
         self.assertEqual(len(df_cob), 13)
         self.assertEqual(int(df_inv_m.iloc[-1]['stock_total_corte']), stock_ultimo)
         self.assertEqual(int(df_cob['stock_vigente'].sum()), stock_ultimo)
@@ -178,7 +187,7 @@ class TestDashboardSeActualizaConCambiosSCD(unittest.TestCase):
 
         df_dev, _ = cargar_datos_devoluciones(db_path=self.db)
         self.assertNotIn('Sin Categoría', set(df_dev['categoria']))
-        self.assertEqual(len(df_dev), 41)
+        self.assertEqual(len(df_dev), 122)
 
     def test_devoluciones_conservan_version_historica_del_cliente(self):
         with sqlite3.connect(self.db) as con:

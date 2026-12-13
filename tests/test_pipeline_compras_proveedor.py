@@ -336,10 +336,10 @@ class TestComprasExtremoAExtremo(unittest.TestCase):
         self.assertIn('PIPELINE ETL COMPLETADO EXITOSAMENTE', self.salida)
         self.assertEqual(self.contar('dim_proveedor'), 20)
         self.assertEqual(self.contar('dim_bodega'), 5)
-        self.assertEqual(self.contar('fact_compras_proveedor'), 300)
-        # Los datos previos de ventas y devoluciones no se alteran
-        self.assertEqual(self.contar('fact_ventas'), 1000)
-        self.assertEqual(self.contar('fact_devoluciones'), 40)
+        self.assertEqual(self.contar('fact_compras_proveedor'), 900)
+        # Los datos previos de ventas y devoluciones mantienen consistencia multi-año
+        self.assertEqual(self.contar('fact_ventas'), 2900)
+        self.assertEqual(self.contar('fact_devoluciones'), 121)
 
     def test_consultas_sql_de_compras_proveedor(self):
         ruta = os.path.join(
@@ -350,8 +350,8 @@ class TestComprasExtremoAExtremo(unittest.TestCase):
         sentencias = [s for s in sin_comentarios.split(';') if s.strip()]
         resultados = [pd.read_sql(s, self.con) for s in sentencias]
         self.assertEqual(len(resultados), 12)
-        # A1: 300 órdenes
-        self.assertEqual(resultados[0].iloc[0, 0], 300)
+        # A1: 900 órdenes (2023-2025)
+        self.assertEqual(resultados[0].iloc[0, 0], 900)
         # A2: sin duplicados de id_orden_compra ni sk_compra
         self.assertTrue(resultados[1].empty and resultados[2].empty)
         # A3: 0 huérfanos en las 7 llaves foráneas
